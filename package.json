@@ -5,8 +5,7 @@
   "type": "module",
   "description": "FORTITE 3D Battle Royale on Cloudflare Workers + Durable Objects",
   "scripts": {
-    "dev": "cf dev",
-    "build": "cf build",
-    "deploy": "cf deploy"
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
   }
 }

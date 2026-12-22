@@ -1,0 +1,1295 @@
+(function (F) {
+  let scene, camera, renderer;
+  let mode = 'title'; // 'title' | 'playing' | 'paused' | 'ended'
+  let clock = new THREE.Clock();
+  let matchTime = 0;
+  let totalActors = 12;
+  let botCount = 11;
+
+  let player = null;
+  let bots = [];
+  let remotePlayers = new Map(); // id -> remote actor
+  let roomRoster = new Map();    // id -> { id, name, skin, ready }
+  let allActors = [];
+  let netSendTimer = 0;
+
+  const keys = {};
+  let mouseDown = false;
+  let rightDown = false;
+  let buildKind = null; // null | 'wall' | 'ramp' | 'floor'
+  let action = null; // { kind: 'reload'|'shield'|'med', time, duration, slot }
+  let cameraOrbit = 0;
+  let bloomTimer = 0;
+  let shootAnimTimer = 0;
+
+  // Lobby state
+  let selectedSkin = F.SKINS[0];
+  let lobbyGroup = null;
+  let lobbyChar = null;
+  let lobbySpinYaw = 0.25;
+  let lobbyDragging = false;
+  let lobbyLastX = 0;
+  let isReady = false;
+  let readyCountdown = 0;
+  let lastCountdownInt = 4;
+  let victoryDancing = false;
+  let confettiTimer = 0;
+
+  // Shrinking Storm Circle state
+  const STORM_PHASES = [
+    { wait: 20, shrink: 24, radius: 58, dps: 2 },
+    { wait: 16, shrink: 20, radius: 32, dps: 4 },
+    { wait: 14, shrink: 18, radius: 12, dps: 7 },
+    { wait: 10, shrink: 15, radius: 0,  dps: 11 }
+  ];
+  let stormWall = null;
+  let stormTickTimer = 0;
+  F.storm = null;
+
+  function initThree() {
+    const canvas = document.getElementById('game-canvas');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 500);
+
+    F.map.init(scene);
+    F.building.init(scene);
+    F.effects.init(scene);
+    F.ui.init();
+
+    initLobbyStage();
+    buildSkinPicker();
+    initUsernameInput();
+    initOnlineLobby();
+    initStormWall();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  }
+
+  function initLobbyStage() {
+    lobbyGroup = new THREE.Group();
+    const sx = 0;
+    const sz = 24;
+    const sy = F.getTerrainHeight(sx, sz);
+    lobbyGroup.position.set(sx, sy, sz);
+
+    // Glowing holographic pedestal
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.5, 0.35, 24),
+      new THREE.MeshLambertMaterial({ color: 0x1e293b })
+    );
+    base.position.y = 0.17;
+    base.receiveShadow = true;
+    lobbyGroup.add(base);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2.05, 0.08, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.36;
+    lobbyGroup.add(ring);
+
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.98, 32),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.28 })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.36;
+    lobbyGroup.add(disc);
+
+    scene.add(lobbyGroup);
+    rebuildLobbyCharacter();
+  }
+
+  function rebuildLobbyCharacter() {
+    if (!lobbyGroup) return;
+    if (lobbyChar && lobbyChar.root.parent) {
+      lobbyGroup.remove(lobbyChar.root);
+    }
+    lobbyChar = F.createCharacterMesh({
+      model: selectedSkin.model,
+      body: selectedSkin.body,
+      pants: selectedSkin.pants,
+      accent: selectedSkin.accent
+    });
+    lobbyChar.root.position.set(0, 0.35, 0);
+    lobbyChar.root.rotation.y = lobbySpinYaw;
+    lobbyChar.setWeapon('ar');
+    lobbyGroup.add(lobbyChar.root);
+  }
+
+  function buildSkinPicker() {
+    const grid = document.getElementById('skin-grid');
+    const nameEl = document.getElementById('selected-skin-name');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    F.SKINS.forEach((skin) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skin-card' + (skin.id === selectedSkin.id ? ' selected' : '');
+      btn.innerHTML = `<span class="skin-swatch" style="background:${skin.swatch};display:inline-flex;align-items:center;justify-content:center;font-size:13px">${skin.icon || ''}</span><span>${skin.name}</span>`;
+      btn.addEventListener('click', () => {
+        selectedSkin = skin;
+        nameEl.textContent = skin.name;
+        grid.querySelectorAll('.skin-card').forEach((c) => c.classList.remove('selected'));
+        btn.classList.add('selected');
+        rebuildLobbyCharacter();
+        F.audio.unlock();
+        F.audio.hit(false, true);
+        if (F.net && F.net.connected) {
+          F.net.send({ type: 'meta', skin: selectedSkin.id });
+        }
+      });
+      grid.appendChild(btn);
+    });
+    nameEl.textContent = selectedSkin.name;
+  }
+
+  function initStormWall() {
+    const geo = new THREE.CylinderGeometry(1, 1, 90, 48, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x9333ea,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    stormWall = new THREE.Mesh(geo, mat);
+    stormWall.visible = false;
+    scene.add(stormWall);
+  }
+
+  function resetStorm(customX, customZ) {
+    const cx = typeof customX === 'number' ? customX : F.rand(-24, 24);
+    const cz = typeof customZ === 'number' ? customZ : F.rand(-24, 24);
+    F.storm = {
+      x: 0, z: 0, radius: 98,
+      startX: 0, startZ: 0, startRadius: 98,
+      targetX: cx, targetZ: cz, targetRadius: STORM_PHASES[0].radius,
+      phase: 0,
+      shrinking: false,
+      timer: STORM_PHASES[0].wait,
+      dps: STORM_PHASES[0].dps
+    };
+    stormTickTimer = 0;
+    if (stormWall) {
+      stormWall.visible = true;
+      stormWall.position.set(0, 32, 0);
+      stormWall.scale.set(98, 1, 98);
+    }
+  }
+
+  function updateStorm(dt) {
+    if (!F.storm || mode !== 'playing') return;
+    const s = F.storm;
+    const ph = STORM_PHASES[Math.min(s.phase, STORM_PHASES.length - 1)];
+
+    s.timer -= dt;
+    if (s.shrinking) {
+      const t = F.clamp(1 - s.timer / ph.shrink, 0, 1);
+      s.x = F.lerp(s.startX, s.targetX, t);
+      s.z = F.lerp(s.startZ, s.targetZ, t);
+      s.radius = F.lerp(s.startRadius, s.targetRadius, t);
+
+      if (s.timer <= 0) {
+        s.shrinking = false;
+        if (s.phase < STORM_PHASES.length - 1) {
+          s.phase++;
+          const next = STORM_PHASES[s.phase];
+          s.startX = s.x;
+          s.startZ = s.z;
+          s.startRadius = s.radius;
+          const shift = Math.max(0, s.radius - next.radius) * 0.45;
+          const ang = F.rand(0, Math.PI * 2);
+          s.targetX = s.x + Math.cos(ang) * shift;
+          s.targetZ = s.z + Math.sin(ang) * shift;
+          s.targetRadius = next.radius;
+          s.timer = next.wait;
+          s.dps = next.dps;
+          F.ui.showBanner(`SAFE ZONE ${s.phase + 1} MARKED`, 1.8);
+        } else {
+          s.timer = 999;
+        }
+      }
+    } else if (s.timer <= 0) {
+      s.shrinking = true;
+      s.startX = s.x;
+      s.startZ = s.z;
+      s.startRadius = s.radius;
+      s.timer = ph.shrink;
+      F.ui.showBanner('STORM IS CLOSING!', 2.2);
+    }
+
+    if (stormWall) {
+      stormWall.visible = s.radius > 0.4;
+      stormWall.position.set(s.x, 32, s.z);
+      stormWall.scale.set(Math.max(0.1, s.radius), 1, Math.max(0.1, s.radius));
+    }
+
+    const playerDist = Math.hypot(player.x - s.x, player.z - s.z);
+    F.ui.setStormUI(s.timer, s.shrinking, playerDist > s.radius);
+
+    // Apply periodic storm damage every 1 second (bypasses shield, just like Fortnite!)
+    stormTickTimer += dt;
+    if (stormTickTimer >= 1.0) {
+      stormTickTimer = 0;
+      for (const actor of allActors) {
+        if (!actor.alive) continue;
+        const d = Math.hypot(actor.x - s.x, actor.z - s.z);
+        if (d > s.radius) {
+          applyStormDamage(actor, s.dps);
+        }
+      }
+    }
+  }
+
+  function applyStormDamage(target, dmg) {
+    if (!target.alive) return;
+    target.hp -= dmg;
+    if (target.isPlayer) {
+      F.audio.hurt();
+      F.ui.flashDamageVignette(0.45);
+    }
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      if (target.charMesh.root.parent) scene.remove(target.charMesh.root);
+      F.ui.addKillFeed('The Storm', target.name, 'Storm', target.isPlayer);
+      checkMatchEnd();
+    }
+  }
+
+  function setReadyState(ready) {
+    isReady = ready;
+    const btn = document.getElementById('play-btn');
+    const status = document.getElementById('ready-status');
+    const cdWrap = document.getElementById('lobby-countdown');
+    if (ready) {
+      readyCountdown = 3.0;
+      lastCountdownInt = 4;
+      btn.textContent = 'CANCEL';
+      btn.classList.add('is-ready');
+      status.textContent = 'READY!';
+      status.classList.add('is-ready');
+      cdWrap.classList.remove('hidden');
+      F.audio.unlock();
+      F.audio.hit(true, false);
+    } else {
+      readyCountdown = 0;
+      btn.textContent = 'READY UP';
+      btn.classList.remove('is-ready');
+      status.textContent = 'NOT READY';
+      status.classList.remove('is-ready');
+      cdWrap.classList.add('hidden');
+    }
+  }
+
+  function enterLobby() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    mode = 'title';
+    mouseDown = false;
+    rightDown = false;
+    buildKind = null;
+    action = null;
+    F.building.hideGhost();
+    F.ui.setCrosshair(false, false, false);
+    if (player && player.charMesh.root.parent) scene.remove(player.charMesh.root);
+    for (const b of bots) {
+      if (b.charMesh.root.parent) scene.remove(b.charMesh.root);
+    }
+    bots = [];
+    if (lobbyGroup) lobbyGroup.visible = true;
+    if (stormWall) stormWall.visible = false;
+    F.ui.setStormUI(20, false, false);
+    rebuildLobbyCharacter();
+    setReadyState(false);
+    F.ui.showScreen('title');
+  }
+
+  let playerName = 'YOU';
+
+  function initUsernameInput() {
+    const input = document.getElementById('username-input');
+    if (!input) return;
+    try {
+      const saved = localStorage.getItem('fortite_username');
+      if (saved) {
+        input.value = saved;
+        playerName = saved;
+      }
+    } catch (_) {}
+    input.addEventListener('input', () => {
+      const val = input.value.trim().slice(0, 16);
+      playerName = val || 'YOU';
+      try { localStorage.setItem('fortite_username', val); } catch (_) {}
+      if (F.net && F.net.connected) {
+        F.net.send({ type: 'meta', name: playerName });
+      }
+    });
+  }
+
+  function findSkin(id) {
+    return F.SKINS.find((s) => s.id === id) || F.SKINS[0];
+  }
+
+  function renderRoster() {
+    const el = document.getElementById('online-roster');
+    if (!el) return;
+    if (!F.net || !F.net.connected || roomRoster.size === 0) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    el.classList.remove('hidden');
+    el.innerHTML = '';
+    for (const p of roomRoster.values()) {
+      const sk = findSkin(p.skin);
+      const chip = document.createElement('span');
+      chip.className = 'roster-chip';
+      chip.textContent = `${sk.icon || ''} ${p.name}${p.id === F.net.myId ? ' (you)' : ''}`;
+      el.appendChild(chip);
+    }
+  }
+
+  function spawnRemotePlayer(meta) {
+    if (!meta || meta.id === F.net.myId) return;
+    removeRemotePlayer(meta.id);
+    const sk = findSkin(meta.skin);
+    const charMesh = F.createCharacterMesh({
+      model: sk.model,
+      body: sk.body,
+      pants: sk.pants,
+      accent: sk.accent
+    });
+    const y = F.getTerrainHeight(meta.x || 0, meta.z || 12);
+    charMesh.root.position.set(meta.x || 0, y, meta.z || 12);
+    scene.add(charMesh.root);
+
+    const rp = {
+      isRemote: true,
+      id: meta.id,
+      name: meta.name || 'Player',
+      skin: sk.id,
+      alive: true,
+      x: meta.x || 0,
+      y,
+      z: meta.z || 12,
+      tx: meta.x || 0,
+      ty: y,
+      tz: meta.z || 12,
+      yaw: meta.yaw || 0,
+      pitch: meta.pitch || 0,
+      hp: meta.hp ?? 100,
+      shield: meta.shield ?? 50,
+      weapon: meta.weapon || 'ar',
+      grounded: true,
+      charMesh
+    };
+    remotePlayers.set(meta.id, rp);
+    if (mode === 'playing') allActors.push(rp);
+  }
+
+  function removeRemotePlayer(id) {
+    const rp = remotePlayers.get(id);
+    if (rp) {
+      if (rp.charMesh && rp.charMesh.root.parent) scene.remove(rp.charMesh.root);
+      remotePlayers.delete(id);
+      const idx = allActors.indexOf(rp);
+      if (idx !== -1) allActors.splice(idx, 1);
+    }
+  }
+
+  function clearRemotePlayers() {
+    for (const id of Array.from(remotePlayers.keys())) removeRemotePlayer(id);
+  }
+
+  function initOnlineLobby() {
+    const statusEl = document.getElementById('online-status');
+    const roomInput = document.getElementById('room-input');
+    const joinBtn = document.getElementById('join-room-btn');
+    if (!F.net || !joinBtn || !roomInput || !statusEl) return;
+
+    F.net.on('status', (s) => {
+      statusEl.textContent = s.text;
+      statusEl.classList.toggle('connected', !!s.connected);
+    });
+
+    F.net.on('welcome', (msg) => {
+      roomRoster.clear();
+      (msg.players || []).forEach((p) => roomRoster.set(p.id, p));
+      renderRoster();
+    });
+
+    F.net.on('player_join', (msg) => {
+      if (!msg.player) return;
+      roomRoster.set(msg.player.id, msg.player);
+      renderRoster();
+      if (mode === 'playing') spawnRemotePlayer(msg.player);
+    });
+
+    F.net.on('player_meta', (msg) => {
+      if (!msg.player) return;
+      roomRoster.set(msg.player.id, msg.player);
+      renderRoster();
+    });
+
+    F.net.on('player_leave', (msg) => {
+      roomRoster.delete(msg.id);
+      renderRoster();
+      removeRemotePlayer(msg.id);
+    });
+
+    F.net.on('disconnected', () => {
+      roomRoster.clear();
+      renderRoster();
+      clearRemotePlayers();
+    });
+
+    F.net.on('match_start', (msg) => {
+      if (Array.isArray(msg.players)) {
+        roomRoster.clear();
+        msg.players.forEach((p) => roomRoster.set(p.id, p));
+        renderRoster();
+      }
+      startMatch({
+        fromNet: true,
+        stormX: msg.stormX,
+        stormZ: msg.stormZ,
+        botCount: msg.botCount
+      });
+    });
+
+    F.net.on('state', (msg) => {
+      const rp = remotePlayers.get(msg.id);
+      if (!rp) return;
+      rp.tx = Number(msg.x) || 0;
+      rp.ty = Number(msg.y) || 0;
+      rp.tz = Number(msg.z) || 0;
+      rp.yaw = Number(msg.yaw) || 0;
+      rp.pitch = Number(msg.pitch) || 0;
+      rp.hp = Number(msg.hp) ?? rp.hp;
+      rp.shield = Number(msg.shield) ?? rp.shield;
+      rp.alive = msg.alive !== false;
+      rp.grounded = msg.grounded !== false;
+      rp.charMesh.root.visible = rp.alive;
+      if (msg.weapon && msg.weapon !== rp.weapon) {
+        rp.weapon = msg.weapon;
+        rp.charMesh.setWeapon(rp.weapon);
+      }
+    });
+
+    F.net.on('shoot', (msg) => {
+      if (!msg.origin || !msg.end) return;
+      const from = new THREE.Vector3(msg.origin[0], msg.origin[1], msg.origin[2]);
+      const to = new THREE.Vector3(msg.end[0], msg.end[1], msg.end[2]);
+      F.effects.spawnTracer(from, to, msg.color || 0xfef08a, 0.055);
+      if (player) {
+        const d = F.dist2D(from.x, from.z, player.x, player.z);
+        F.audio.shoot(msg.weaponId || 'ar', F.clamp(1 - d / 110, 0, 0.65));
+        if (d < 95) F.ui.addGunPing(from.x, from.z);
+      }
+    });
+
+    F.net.on('hit', (msg) => {
+      if (player && msg.targetId === F.net.myId && player.alive) {
+        applyDamage(player, Number(msg.dmg) || 15, { name: msg.fromName || 'Enemy', isPlayer: false }, msg.weapon || 'Weapon');
+      }
+    });
+
+    F.net.on('elim', (msg) => {
+      const rp = remotePlayers.get(msg.victimId);
+      if (rp) {
+        rp.alive = false;
+        rp.charMesh.root.visible = false;
+        F.effects.spawnBurst(new THREE.Vector3(rp.x, rp.y + 1.0, rp.z), 0xfacc15, 18, 8);
+      }
+      F.ui.addKillFeed(msg.fromName || 'Enemy', msg.victimName || 'Player', msg.weapon || 'Weapon', false);
+      checkMatchEnd();
+    });
+
+    F.net.on('build', (msg) => {
+      F.building.place(msg.kind, msg.x, msg.y, msg.z, msg.rotY, msg.fromName || 'Enemy');
+    });
+
+    F.net.on('chest', (msg) => {
+      const c = F.map.chests[msg.index];
+      if (c && !c.opened) F.map.openChest(c);
+    });
+
+    joinBtn.addEventListener('click', () => {
+      F.audio.unlock();
+      F.net.connect(roomInput.value, playerName, selectedSkin.id);
+    });
+  }
+
+  function createPlayer() {
+    const sx = 0;
+    const sz = 16;
+    const sy = F.getTerrainHeight(sx, sz);
+    const charMesh = F.createCharacterMesh({
+      model: selectedSkin.model,
+      body: selectedSkin.body,
+      pants: selectedSkin.pants,
+      accent: selectedSkin.accent
+    });
+    charMesh.root.position.set(sx, sy, sz);
+    scene.add(charMesh.root);
+
+    return {
+      isPlayer: true,
+      name: playerName,
+      alive: true,
+      x: sx,
+      y: sy,
+      z: sz,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: 0,
+      pitch: 0.05,
+      grounded: true,
+      hp: 100,
+      maxHp: 100,
+      shield: 50,
+      maxShield: 100,
+      wood: 120,
+      shields: 1,
+      medkits: 1,
+      slot: 0, // 0=AR, 1=Shotgun, 2=Sniper, 3=Shield, 4=Medkit
+      mag: [30, 8, 5],
+      fireTimer: 0,
+      elims: 0,
+      damageDealt: 0,
+      buildsPlaced: 0,
+      charMesh
+    };
+  }
+
+  function startMatch(opts = {}) {
+    F.audio.unlock();
+    const chosenBots = typeof opts.botCount === 'number'
+      ? opts.botCount
+      : (parseInt(document.getElementById('bot-count-select').value, 10) || 11);
+
+    // If online and we initiated start_match, broadcast to everyone in the room
+    if (F.net && F.net.connected && !opts.fromNet) {
+      F.net.send({ type: 'start_match', botCount: chosenBots });
+      return;
+    }
+
+    const onlineCount = (F.net && F.net.connected) ? Math.max(1, roomRoster.size) : 1;
+    // When online, fill remaining slots with AI bots so matches are always lively
+    botCount = (F.net && F.net.connected) ? Math.max(0, chosenBots - (onlineCount - 1)) : chosenBots;
+    totalActors = onlineCount + botCount;
+
+    setReadyState(false);
+    if (lobbyGroup) lobbyGroup.visible = false;
+    resetStorm(opts.stormX, opts.stormZ);
+
+    // Clean old characters
+    if (player && player.charMesh.root.parent) scene.remove(player.charMesh.root);
+    for (const b of bots) {
+      if (b.charMesh.root.parent) scene.remove(b.charMesh.root);
+    }
+    clearRemotePlayers();
+
+    F.building.clear();
+    F.map.resetChests();
+    F.ui.clearKillFeed();
+
+    player = createPlayer();
+    bots = [];
+    for (let i = 0; i < botCount; i++) {
+      const ang = (i / Math.max(1, botCount)) * Math.PI * 2 + F.rand(-0.2, 0.2);
+      const rad = F.rand(36, 76);
+      bots.push(F.createBot(scene, i, Math.cos(ang) * rad, Math.sin(ang) * rad));
+    }
+    allActors = [player, ...bots];
+
+    // Spawn remote online players in the room
+    if (F.net && F.net.connected) {
+      for (const meta of roomRoster.values()) {
+        if (meta.id !== F.net.myId) spawnRemotePlayer(meta);
+      }
+    }
+
+    buildKind = null;
+    action = null;
+    matchTime = 0;
+    mouseDown = false;
+    rightDown = false;
+    victoryDancing = false;
+    confettiTimer = 0;
+    mode = 'playing';
+
+    F.ui.showScreen('game');
+    F.ui.setCrosshair(false, false, false);
+    lockPointer();
+  }
+
+  function lockPointer() {
+    const canvas = document.getElementById('game-canvas');
+    if (canvas.requestPointerLock) {
+      try { canvas.requestPointerLock(); } catch (_) {}
+    }
+  }
+
+  function toggleBuild(kind) {
+    if (mode !== 'playing') return;
+    action = null;
+    buildKind = (buildKind === kind) ? null : kind;
+    if (!buildKind) F.building.hideGhost();
+  }
+
+  function selectSlot(idx) {
+    if (mode !== 'playing' || !player || !player.alive) return;
+    buildKind = null;
+    F.building.hideGhost();
+    action = null;
+    player.slot = idx;
+    if (idx <= 2) {
+      player.charMesh.setWeapon(F.WEAPONS[idx].id);
+    }
+    // Auto-start consuming if player picks shield/medkit? Let click trigger it, feels cleaner!
+  }
+
+  function startReload() {
+    if (!player || player.slot > 2 || action || buildKind) return;
+    const w = F.WEAPONS[player.slot];
+    if (player.mag[player.slot] >= w.magSize) return;
+    action = { kind: 'reload', time: 0, duration: w.reloadTime, slot: player.slot };
+    F.audio.reload();
+  }
+
+  function startHeal(isShield) {
+    if (!player || action) return;
+    if (isShield) {
+      if (player.shields <= 0 || player.shield >= player.maxShield) return;
+      action = { kind: 'shield', time: 0, duration: 1.5, slot: 3 };
+    } else {
+      if (player.medkits <= 0 || player.hp >= player.maxHp) return;
+      action = { kind: 'med', time: 0, duration: 1.8, slot: 4 };
+    }
+  }
+
+  function handlePlayerPrimaryAction() {
+    if (mode !== 'playing' || !player || !player.alive) return;
+
+    // 1. Placing a built structure
+    if (buildKind) {
+      if (player.wood < F.BUILD_COST) return;
+      const pl = F.building.computePlacement(buildKind, player.x, player.y, player.z, player.yaw);
+      if (F.building.place(buildKind, pl.x, pl.y, pl.z, pl.rotY, playerName)) {
+        player.wood -= F.BUILD_COST;
+        player.buildsPlaced++;
+        F.audio.build();
+        if (F.net && F.net.connected) {
+          F.net.send({ type: 'build', kind: buildKind, x: pl.x, y: pl.y, z: pl.z, rotY: pl.rotY });
+        }
+      }
+      return;
+    }
+
+    // 2. Using Shield Potion or Medkit
+    if (player.slot === 3) { startHeal(true); return; }
+    if (player.slot === 4) { startHeal(false); return; }
+
+    // 3. Shooting a weapon
+    if (action || player.fireTimer > 0) return;
+    const w = F.WEAPONS[player.slot];
+    if (player.mag[player.slot] <= 0) {
+      startReload();
+      return;
+    }
+
+    player.mag[player.slot]--;
+    player.fireTimer = w.fireRate;
+    shootAnimTimer = 0.12;
+    bloomTimer = 0.14;
+
+    // Compute exact ray from center of screen camera
+    const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    const camOrigin = camera.position.clone();
+    // Skip behind/at player body when shooting from third-person camera
+    const aimHit = F.effects.castShot(camOrigin, camDir, w.range, player, allActors);
+    const muzzle = new THREE.Vector3(player.x, player.y + 1.4, player.z)
+      .addScaledVector(camDir, 0.7);
+
+    fireWeapon(player, muzzle, aimHit.pos.clone().sub(muzzle).normalize(), w, rightDown);
+
+    // Subtle upward recoil kick
+    player.pitch = F.clamp(player.pitch + w.recoil * (rightDown ? 0.55 : 1), -1.1, 1.1);
+
+    if (player.mag[player.slot] === 0) {
+      startReload();
+    }
+  }
+
+  function fireWeapon(shooter, origin, baseDir, weapon, isAds = false) {
+    // Spatial audio volume by distance from player
+    let vol = 1.0;
+    if (!shooter.isPlayer && player) {
+      const d = F.dist2D(shooter.x, shooter.z, player.x, player.z);
+      vol = F.clamp(1 - d / 110, 0, 0.7);
+      if (d < 95) F.ui.addGunPing(shooter.x, shooter.z);
+    }
+    F.audio.shoot(weapon.id, vol);
+
+    const spread = isAds ? weapon.adsSpread : weapon.spread;
+    let didHit = false;
+    let hitHead = false;
+    let hitShield = false;
+    let didKill = false;
+    let totalDmg = 0;
+
+    for (let p = 0; p < weapon.pellets; p++) {
+      const dir = baseDir.clone();
+      dir.x += F.rand(-spread, spread);
+      dir.y += F.rand(-spread, spread);
+      dir.z += F.rand(-spread, spread);
+      dir.normalize();
+
+      const hit = F.effects.castShot(origin, dir, weapon.range, shooter, allActors);
+      F.effects.spawnTracer(origin, hit.pos, weapon.color, weapon.tracerWidth);
+
+      if (shooter.isPlayer && F.net && F.net.connected) {
+        F.net.send({
+          type: 'shoot',
+          weaponId: weapon.id,
+          color: weapon.color,
+          origin: [origin.x, origin.y, origin.z],
+          end: [hit.pos.x, hit.pos.y, hit.pos.z]
+        });
+      }
+
+      if (hit.type === 'char') {
+        const botScale = (shooter.isBot && hit.target.isPlayer) ? 0.5 : 1;
+        const dmg = Math.max(1, Math.round(weapon.damage * (hit.isHead ? weapon.headMult : 1) * botScale));
+        if (hit.target.isRemote && shooter.isPlayer && F.net && F.net.connected) {
+          F.net.send({ type: 'hit', targetId: hit.target.id, dmg, weapon: weapon.name });
+        }
+        const res = applyDamage(hit.target, dmg, shooter, weapon.name);
+        didHit = true;
+        if (hit.isHead) hitHead = true;
+        if (res.shieldHit) hitShield = true;
+        if (res.killed) didKill = true;
+        totalDmg += dmg;
+        F.effects.spawnBurst(hit.pos, res.shieldHit ? 0x38bdf8 : 0xfacc15, 6, 6);
+        if (shooter.isPlayer) {
+          F.ui.spawnDamageNumber(hit.pos, dmg, hit.isHead ? 'headshot' : res.shieldHit ? 'shield' : 'hp');
+        }
+      } else if (hit.type === 'build') {
+        const destroyed = F.building.damagePiece(hit.piece, weapon.damage * 1.15);
+        F.effects.spawnBurst(hit.pos, 0xc28144, destroyed ? 14 : 5, 6);
+      } else if (hit.type === 'map' && hit.collider.destructible) {
+        hit.collider.hp -= weapon.damage;
+        F.effects.spawnBurst(hit.pos, hit.collider.type === 'tree' ? 0x22c55e : 0x94a3b8, 6, 5);
+        if (hit.collider.hp <= 0) {
+          if (shooter.isPlayer) shooter.wood += hit.collider.woodYield;
+          F.map.removeCollider(hit.collider, scene);
+        }
+      } else if (hit.type !== 'none') {
+        F.effects.spawnBurst(hit.pos, 0xe2e8f0, 3, 4);
+      }
+    }
+
+    if (shooter.isPlayer && didHit) {
+      shooter.damageDealt += totalDmg;
+      F.audio.hit(hitHead, hitShield);
+      F.ui.triggerHitMarker(didKill ? 'kill' : hitHead ? 'headshot' : hitShield ? 'shield' : 'normal');
+    }
+  }
+
+  function applyDamage(target, amount, attacker, weaponName) {
+    if (!target.alive) return { killed: false, shieldHit: false };
+
+    let rem = amount;
+    let shieldHit = false;
+    if (target.shield > 0) {
+      shieldHit = true;
+      const absorbed = Math.min(target.shield, rem);
+      target.shield -= absorbed;
+      rem -= absorbed;
+    }
+    if (rem > 0) {
+      target.hp -= rem;
+    }
+
+    target.charMesh.flashTimer = 0.09;
+    if (target.isPlayer) {
+      F.audio.hurt();
+      F.ui.flashDamageVignette(F.clamp(amount / 45, 0.35, 0.85));
+    }
+
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0xfacc15, 20, 9);
+      F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0x38bdf8, 12, 8);
+      if (target.charMesh.root.parent) scene.remove(target.charMesh.root);
+
+      const killerName = attacker ? attacker.name : 'The Island';
+      F.ui.addKillFeed(killerName, target.name, weaponName, (attacker && attacker.isPlayer) || target.isPlayer);
+
+      if (target.isRemote && attacker && attacker.isPlayer && F.net && F.net.connected) {
+        F.net.send({ type: 'elim', victimId: target.id, victimName: target.name, weapon: weaponName });
+      }
+
+      if (attacker && attacker.isPlayer && !target.isPlayer) {
+        attacker.elims++;
+        attacker.wood += 35;
+        attacker.shields = Math.min(3, attacker.shields + (Math.random() < 0.65 ? 1 : 0));
+        attacker.medkits = Math.min(3, attacker.medkits + (Math.random() < 0.45 ? 1 : 0));
+        F.audio.elim();
+        F.ui.showBanner(`ELIMINATED ${target.name.toUpperCase()}!`);
+      }
+
+      checkMatchEnd();
+      return { killed: true, shieldHit };
+    }
+    return { killed: false, shieldHit };
+  }
+
+  function getAliveCount() {
+    let n = 0;
+    for (const a of allActors) if (a.alive) n++;
+    return n;
+  }
+
+  function checkMatchEnd() {
+    if (mode !== 'playing') return;
+    const alive = getAliveCount();
+    if (!player.alive) {
+      endMatch(false, alive + 1);
+    } else if (alive === 1 && player.alive) {
+      endMatch(true, 1);
+    }
+  }
+
+  function endMatch(victory, placement) {
+    mode = 'ended';
+    victoryDancing = victory;
+    confettiTimer = 0;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (victory) {
+      F.audio.victory();
+      if (player) {
+        player.charMesh.root.visible = true;
+        F.effects.spawnBurst(new THREE.Vector3(player.x, player.y + 2.2, player.z), 0xfacc15, 24, 9);
+        F.effects.spawnBurst(new THREE.Vector3(player.x, player.y + 2.2, player.z), 0x38bdf8, 18, 8);
+      }
+    }
+    F.ui.setCrosshair(false, false, false);
+    F.building.hideGhost();
+    F.ui.showEndScreen(victory, placement, {
+      elims: player.elims,
+      damage: player.damageDealt,
+      builds: player.buildsPlaced,
+      time: matchTime,
+      total: totalActors
+    });
+  }
+
+  function moveAndCollide(ent, dt) {
+    // Apply gravity
+    ent.vy -= F.GRAVITY * dt;
+    ent.x += ent.vx * dt;
+    ent.z += ent.vz * dt;
+    ent.y += ent.vy * dt;
+
+    // Keep inside island boundary
+    const r = Math.hypot(ent.x, ent.z);
+    const maxR = F.ISLAND_RADIUS * 0.87;
+    if (r > maxR) {
+      ent.x = (ent.x / r) * maxR;
+      ent.z = (ent.z / r) * maxR;
+    }
+
+    // Horizontal collisions with static map boxes
+    const pr = F.PLAYER_RADIUS;
+    let floorY = F.getTerrainHeight(ent.x, ent.z);
+
+    for (const c of F.map.colliders) {
+      if (ent.x + pr > c.minX && ent.x - pr < c.maxX &&
+          ent.z + pr > c.minZ && ent.z - pr < c.maxZ) {
+        // Can stand on top of box
+        if (ent.y >= c.maxY - 0.85) {
+          floorY = Math.max(floorY, c.maxY);
+        } else if (ent.y + F.PLAYER_HEIGHT > c.minY + 0.15) {
+          const overlapL = (ent.x + pr) - c.minX;
+          const overlapR = c.maxX - (ent.x - pr);
+          const overlapF = (ent.z + pr) - c.minZ;
+          const overlapB = c.maxZ - (ent.z - pr);
+          const m = Math.min(overlapL, overlapR, overlapF, overlapB);
+          if (m === overlapL) ent.x -= overlapL;
+          else if (m === overlapR) ent.x += overlapR;
+          else if (m === overlapF) ent.z -= overlapF;
+          else ent.z += overlapB;
+        }
+      }
+    }
+
+    // Built walls push horizontally; built floors & ramps provide walkable support!
+    F.building.resolveWallCollision(ent, pr);
+    const buildY = F.building.getSupportY(ent.x, ent.y, ent.z);
+    if (buildY > floorY) floorY = buildY;
+
+    if (ent.y <= floorY) {
+      ent.y = floorY;
+      ent.vy = 0;
+      ent.grounded = true;
+    } else {
+      ent.grounded = false;
+    }
+  }
+
+  function updatePlayer(dt) {
+    if (!player || !player.alive) return;
+
+    player.fireTimer = Math.max(0, player.fireTimer - dt);
+    bloomTimer = Math.max(0, bloomTimer - dt);
+    shootAnimTimer = Math.max(0, shootAnimTimer - dt);
+
+    // Movement input
+    let ix = 0;
+    let iz = 0;
+    if (keys['KeyW']) iz += 1;
+    if (keys['KeyS']) iz -= 1;
+    if (keys['KeyD']) ix += 1;
+    if (keys['KeyA']) ix -= 1;
+
+    const fwdX = -Math.sin(player.yaw);
+    const fwdZ = -Math.cos(player.yaw);
+    const rightX = Math.cos(player.yaw);
+    const rightZ = -Math.sin(player.yaw);
+
+    let mx = fwdX * iz + rightX * ix;
+    let mz = fwdZ * iz + rightZ * ix;
+    const mLen = Math.hypot(mx, mz);
+    const sprinting = keys['ShiftLeft'] && !rightDown && !action;
+    const moveSpeed = (rightDown || action) ? 5.2 : sprinting ? 10.6 : 7.8;
+
+    if (mLen > 0.01) {
+      player.vx = (mx / mLen) * moveSpeed;
+      player.vz = (mz / mLen) * moveSpeed;
+    } else {
+      player.vx = 0;
+      player.vz = 0;
+    }
+
+    if (keys['Space'] && player.grounded) {
+      player.vy = 11.4;
+      player.grounded = false;
+      F.audio.jump();
+    }
+
+    moveAndCollide(player, dt);
+
+    // Update character model
+    player.charMesh.root.position.set(player.x, player.y, player.z);
+    player.charMesh.root.rotation.y = player.yaw;
+    const isScope = rightDown && !buildKind && player.slot === 2;
+    player.charMesh.root.visible = !isScope;
+    F.animateCharacter(player.charMesh, Math.hypot(player.vx, player.vz), player.grounded, dt, player.pitch, shootAnimTimer > 0);
+
+    // Auto-fire for AR when holding left mouse button
+    if (mouseDown && !buildKind && player.slot === 0 && !action) {
+      handlePlayerPrimaryAction();
+    }
+
+    // Active reload / heal progress
+    let actionProg = 0;
+    let actionLabel = '';
+    if (action) {
+      action.time += dt;
+      actionProg = action.time / action.duration;
+      actionLabel = action.kind === 'reload' ? 'Reloading...' : action.kind === 'shield' ? 'Drinking Shield...' : 'Applying Medkit...';
+      if (action.time >= action.duration) {
+        if (action.kind === 'reload') {
+          player.mag[action.slot] = F.WEAPONS[action.slot].magSize;
+        } else if (action.kind === 'shield') {
+          player.shield = Math.min(player.maxShield, player.shield + 50);
+          player.shields--;
+          F.audio.heal(true);
+        } else if (action.kind === 'med') {
+          player.hp = Math.min(player.maxHp, player.hp + 50);
+          player.medkits--;
+          F.audio.heal(false);
+        }
+        action = null;
+        actionProg = 0;
+      }
+    }
+
+    // Building blueprint preview
+    F.building.updateGhost(buildKind, player, player.wood >= F.BUILD_COST);
+
+    // Third-person over-the-shoulder camera (zooms smoothly on ADS/Scope)
+    const targetFov = (rightDown && !buildKind && player.slot <= 2) ? F.WEAPONS[player.slot].fov : 65;
+    camera.fov = F.lerp(camera.fov, targetFov, Math.min(1, dt * 12));
+    camera.updateProjectionMatrix();
+
+    if (isScope) {
+      camera.position.set(player.x, player.y + F.PLAYER_EYE + 0.1, player.z);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+      camera.quaternion.copy(q);
+    } else {
+      const camDist = rightDown ? 3.2 : 5.4;
+      const shoulder = rightDown ? 0.95 : 1.15;
+      const backX = Math.sin(player.yaw) * Math.cos(player.pitch);
+      const backZ = Math.cos(player.yaw) * Math.cos(player.pitch);
+      const backY = -Math.sin(player.pitch);
+
+      const cx = player.x + rightX * shoulder + backX * camDist;
+      const cz = player.z + rightZ * shoulder + backZ * camDist;
+      const cy = Math.max(
+        F.getTerrainHeight(cx, cz) + 0.8,
+        player.y + 2.0 + backY * camDist
+      );
+      camera.position.set(cx, cy, cz);
+
+      const lookX = player.x + rightX * 0.55 - Math.sin(player.yaw) * 14 * Math.cos(player.pitch);
+      const lookY = player.y + 1.55 + Math.sin(player.pitch) * 14;
+      const lookZ = player.z + rightZ * 0.55 - Math.cos(player.yaw) * 14 * Math.cos(player.pitch);
+      camera.lookAt(lookX, lookY, lookZ);
+    }
+
+    F.ui.setCrosshair(rightDown && !buildKind, isScope, bloomTimer > 0);
+
+    // Nearby chest prompt
+    const nearbyChest = F.map.findNearbyChest(player.x, player.y, player.z, 3.6);
+    F.ui.updateHUD(player, getAliveCount(), buildKind, actionProg, actionLabel, nearbyChest);
+    F.ui.renderMinimap(player, F.storm);
+  }
+
+  function bindEvents() {
+    document.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (mode !== 'playing') return;
+
+      if (e.code === 'Digit1') selectSlot(0);
+      else if (e.code === 'Digit2') selectSlot(1);
+      else if (e.code === 'Digit3') selectSlot(2);
+      else if (e.code === 'Digit4') selectSlot(3);
+      else if (e.code === 'Digit5') selectSlot(4);
+      else if (e.code === 'KeyR') startReload();
+      else if (e.code === 'KeyQ') toggleBuild('wall');
+      else if (e.code === 'KeyC') toggleBuild('ramp');
+      else if (e.code === 'KeyX') toggleBuild('floor');
+      else if (e.code === 'KeyE') {
+        const chest = F.map.findNearbyChest(player.x, player.y, player.z, 3.8);
+        if (chest) {
+          const chestIdx = F.map.chests.indexOf(chest);
+          const loot = F.map.openChest(chest);
+          if (loot) {
+            if (F.net && F.net.connected && chestIdx >= 0) {
+              F.net.send({ type: 'chest', index: chestIdx });
+            }
+            player.wood += loot.wood;
+            player.shields = Math.min(5, player.shields + loot.shields);
+            player.medkits = Math.min(5, player.medkits + loot.medkits);
+            F.audio.chestOpen();
+            F.effects.spawnBurst(new THREE.Vector3(chest.x, chest.y + 0.8, chest.z), 0xfacc15, 16, 7);
+            F.ui.showBanner(`+${loot.wood} WOOD${loot.shields ? ' • +1 SHIELD' : ''}${loot.medkits ? ' • +1 MEDKIT' : ''}`, 1.8);
+          }
+        }
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (mode === 'title' && lobbyDragging) {
+        lobbySpinYaw += (e.clientX - lobbyLastX) * 0.014;
+        lobbyLastX = e.clientX;
+        return;
+      }
+      if (mode !== 'playing' || document.pointerLockElement !== document.getElementById('game-canvas')) return;
+      const sens = (rightDown && player.slot === 2) ? 0.00095 : rightDown ? 0.0018 : 0.0024;
+      player.yaw -= e.movementX * sens;
+      player.pitch = F.clamp(player.pitch - e.movementY * sens, -0.95, 0.95);
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      if (mode === 'title' && e.target.id === 'game-canvas') {
+        lobbyDragging = true;
+        lobbyLastX = e.clientX;
+        return;
+      }
+      if (mode !== 'playing') return;
+      if (document.pointerLockElement !== document.getElementById('game-canvas')) {
+        lockPointer();
+        return;
+      }
+      if (e.button === 0) {
+        mouseDown = true;
+        handlePlayerPrimaryAction();
+      } else if (e.button === 2) {
+        rightDown = true;
+      }
+    });
+
+    document.addEventListener('mouseup', (e) => {
+      lobbyDragging = false;
+      if (e.button === 0) mouseDown = false;
+      else if (e.button === 2) rightDown = false;
+    });
+
+    document.addEventListener('wheel', (e) => {
+      if (mode !== 'playing' || !player) return;
+      const next = (player.slot + (e.deltaY > 0 ? 1 : 4)) % 5;
+      selectSlot(next);
+    });
+
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.addEventListener('pointerlockchange', () => {
+      if (mode === 'playing' && !document.pointerLockElement) {
+        mode = 'paused';
+        mouseDown = false;
+        rightDown = false;
+        F.ui.showScreen('pause');
+      }
+    });
+
+    document.getElementById('play-btn').addEventListener('click', () => {
+      if (mode !== 'title') return;
+      setReadyState(!isReady);
+    });
+    document.getElementById('play-again-btn').addEventListener('click', startMatch);
+    document.getElementById('restart-pause-btn').addEventListener('click', startMatch);
+    document.getElementById('lobby-pause-btn').addEventListener('click', enterLobby);
+    document.getElementById('lobby-end-btn').addEventListener('click', enterLobby);
+    document.getElementById('resume-btn').addEventListener('click', () => {
+      if (mode === 'paused') {
+        mode = 'playing';
+        F.ui.showScreen('game');
+        lockPointer();
+      }
+    });
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const time = clock.elapsedTime;
+
+    F.map.update(dt, time);
+    F.effects.update(dt);
+
+    if (mode === 'title') {
+      // Live 3D Fortnite-style lobby camera focused on your character pedestal
+      if (lobbyGroup && lobbyChar) {
+        if (!lobbyDragging) lobbySpinYaw += dt * 0.22;
+        lobbyChar.root.rotation.y = lobbySpinYaw;
+        // Subtle idle breathing animation
+        lobbyChar.torso.position.y = 1.06 + Math.sin(time * 2.4) * 0.02;
+        lobbyChar.headPivot.position.y = 1.46 + Math.sin(time * 2.4) * 0.02;
+        lobbyChar.rightArm.rotation.x = 0.25 + Math.sin(time * 1.8) * 0.04;
+        lobbyChar.leftArm.rotation.x = Math.sin(time * 1.6) * 0.05;
+
+        const base = lobbyGroup.position;
+        camera.fov = F.lerp(camera.fov, 48, Math.min(1, dt * 8));
+        camera.updateProjectionMatrix();
+        camera.position.set(base.x, base.y + 2.0, base.z + 5.6);
+        camera.lookAt(base.x, base.y + 1.35, base.z);
+      }
+
+      if (isReady) {
+        readyCountdown -= dt;
+        const cInt = Math.max(1, Math.ceil(readyCountdown));
+        if (cInt !== lastCountdownInt && readyCountdown > 0) {
+          lastCountdownInt = cInt;
+          document.getElementById('countdown-num').textContent = cInt;
+          F.audio.hit(false, false);
+        }
+        if (readyCountdown <= 0) {
+          startMatch();
+        }
+      }
+    } else if (mode === 'playing') {
+      matchTime += dt;
+      updateStorm(dt);
+      updatePlayer(dt);
+      for (const b of bots) {
+        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide);
+      }
+      // Smoothly interpolate remote online players & stream our state
+      for (const rp of remotePlayers.values()) {
+        if (!rp.alive) continue;
+        const oldX = rp.x, oldZ = rp.z;
+        rp.x = F.lerp(rp.x, rp.tx, Math.min(1, dt * 14));
+        rp.y = F.lerp(rp.y, rp.ty, Math.min(1, dt * 14));
+        rp.z = F.lerp(rp.z, rp.tz, Math.min(1, dt * 14));
+        rp.charMesh.root.position.set(rp.x, rp.y, rp.z);
+        rp.charMesh.root.rotation.y = rp.yaw;
+        const spd = Math.hypot(rp.x - oldX, rp.z - oldZ) / Math.max(dt, 0.001);
+        F.animateCharacter(rp.charMesh, spd, rp.grounded, dt, rp.pitch, false);
+      }
+      if (F.net && F.net.connected && player) {
+        netSendTimer += dt;
+        if (netSendTimer >= 0.06) {
+          netSendTimer = 0;
+          F.net.send({
+            type: 'state',
+            x: Math.round(player.x * 100) / 100,
+            y: Math.round(player.y * 100) / 100,
+            z: Math.round(player.z * 100) / 100,
+            yaw: Math.round(player.yaw * 1000) / 1000,
+            pitch: Math.round(player.pitch * 1000) / 1000,
+            weapon: player.slot <= 2 ? F.WEAPONS[player.slot].id : 'ar',
+            hp: Math.round(player.hp),
+            shield: Math.round(player.shield),
+            grounded: player.grounded,
+            alive: player.alive
+          });
+        }
+      }
+      F.ui.updateEffects(dt, camera);
+    } else if (mode === 'ended' && victoryDancing && player) {
+      // Heroic orbiting victory camera watching the player dance!
+      F.animateVictoryDance(player.charMesh, time);
+      player.charMesh.root.rotation.y += dt * 0.9;
+
+      const ang = time * 0.55;
+      const dist = 5.4;
+      const cx = player.x + Math.sin(ang) * dist;
+      const cz = player.z + Math.cos(ang) * dist;
+      const cy = Math.max(F.getTerrainHeight(cx, cz) + 0.9, player.y + 1.9);
+      camera.fov = F.lerp(camera.fov, 55, Math.min(1, dt * 6));
+      camera.updateProjectionMatrix();
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(player.x, player.y + 1.25, player.z);
+
+      confettiTimer -= dt;
+      if (confettiTimer <= 0) {
+        confettiTimer = 0.75;
+        const colors = [0xfacc15, 0x38bdf8, 0x4ade80, 0xf472b6];
+        const col = colors[F.randInt(0, colors.length - 1)];
+        F.effects.spawnBurst(
+          new THREE.Vector3(player.x + F.rand(-1.8, 1.8), player.y + 2.8, player.z + F.rand(-1.8, 1.8)),
+          col, 12, 7
+        );
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  initThree();
+  bindEvents();
+  animate();
+})(window.FORTITE);

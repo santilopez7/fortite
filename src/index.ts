@@ -216,7 +216,8 @@ export default {
     if (url.pathname === "/ws") {
       const rawRoom = (url.searchParams.get("room") || "PUBLIC").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 16);
       const roomName = rawRoom || "PUBLIC";
-      const stub = env.GAME_ROOM.getByName(roomName);
+      const id = env.GAME_ROOM.idFromName(roomName);
+      const stub = env.GAME_ROOM.get(id);
       return stub.fetch(request);
     }
 

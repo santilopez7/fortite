@@ -1,0 +1,157 @@
+window.FORTITE = window.FORTITE || {};
+
+(function (F) {
+  F.ISLAND_RADIUS = 108;
+  F.GRID_SIZE = 4;
+  F.WALL_HEIGHT = 3.6;
+  F.GRAVITY = 28;
+  F.PLAYER_RADIUS = 0.65;
+  F.PLAYER_HEIGHT = 1.9;
+  F.PLAYER_EYE = 1.6;
+  F.BUILD_COST = 10;
+
+  F.clamp = function (v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  };
+
+  F.lerp = function (a, b, t) {
+    return a + (b - a) * t;
+  };
+
+  F.rand = function (lo, hi) {
+    return lo + Math.random() * (hi - lo);
+  };
+
+  F.randInt = function (lo, hi) {
+    return Math.floor(F.rand(lo, hi + 1));
+  };
+
+  F.dist2D = function (ax, az, bx, bz) {
+    const dx = ax - bx;
+    const dz = az - bz;
+    return Math.sqrt(dx * dx + dz * dz);
+  };
+
+  F.angleDiff = function (a, b) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+
+  // Smooth deterministic terrain heightmap for the island
+  F.getTerrainHeight = function (x, z) {
+    const r = Math.sqrt(x * x + z * z);
+    const norm = r / F.ISLAND_RADIUS;
+
+    // Gentle rolling hills across the island
+    const h1 = Math.sin(x * 0.042 + 0.5) * Math.cos(z * 0.038 - 0.3) * 3.8;
+    const h2 = Math.sin(x * 0.085 - z * 0.06) * 1.45;
+    const h3 = Math.cos((x + z) * 0.028) * 1.8;
+
+    // Two notable scenic high-ground hills (NE and SW)
+    const hill1 = 9.5 * Math.exp(-((x - 46) * (x - 46) + (z + 40) * (z + 40)) / 950);
+    const hill2 = 8.0 * Math.exp(-((x + 50) * (x + 50) + (z - 36) * (z - 36)) / 1050);
+
+    // Flatten the very center plaza slightly for the central fort POI
+    const centerFlat = F.clamp((r - 12) / 18, 0, 1);
+
+    let y = 2.6 + (h1 + h2 + h3 + hill1 + hill2) * centerFlat;
+
+    // Smoothly slope down to a sandy beach and into the ocean at the edge
+    if (norm > 0.78) {
+      const t = F.clamp((norm - 0.78) / 0.24, 0, 1);
+      y = F.lerp(y, -3.2, t * t);
+    }
+
+    return y;
+  };
+
+  F.BOT_NAMES = [
+    'Nova', 'Rex', 'Vex', 'Kairo', 'Luna', 'Blaze', 'Jett', 'Milo',
+    'Zara', 'Echo', 'Sora', 'Dax', 'Rift', 'Koda', 'Nyx', 'Pulse',
+    'Apex', 'Bree', 'Dash', 'Finn', 'Gale', 'Hawk', 'Iris', 'Knox'
+  ];
+
+  F.BOT_COLORS = [
+    { body: 0xef4444, pants: 0x1e293b, accent: 0xfacc15 },
+    { body: 0x22c55e, pants: 0x14532d, accent: 0x86efac },
+    { body: 0xa855f7, pants: 0x3b0764, accent: 0xf472b6 },
+    { body: 0xf97316, pants: 0x431407, accent: 0xfde047 },
+    { body: 0xec4899, pants: 0x500724, accent: 0xf9a8d4 },
+    { body: 0x14b8a6, pants: 0x134e4a, accent: 0x5eead4 },
+    { body: 0x6366f1, pants: 0x1e1b4b, accent: 0x93c5fd },
+    { body: 0xeab308, pants: 0x422006, accent: 0xffffff }
+  ];
+
+  F.SKINS = [
+    { id: 'soldier', name: 'Soldier', icon: '🪖', model: 'soldier', swatch: '#0ea5e9', body: 0x0ea5e9, pants: 0x1e293b, accent: 0xfacc15 },
+    { id: 'banana',  name: 'Banana',  icon: '🍌', model: 'banana',  swatch: '#facc15', body: 0xfde047, pants: 0xca8a04, accent: 0x713f12 },
+    { id: 'girl',    name: 'Sparkle', icon: '👩', model: 'girl',    swatch: '#ec4899', body: 0xec4899, pants: 0x1e293b, accent: 0x22d3ee },
+    { id: 'hotdog',  name: 'Hot Dog', icon: '🌭', model: 'hotdog',  swatch: '#f97316', body: 0xb91c1c, pants: 0xd97706, accent: 0xfacc15 },
+    { id: 'robot',   name: 'Mecha',   icon: '🤖', model: 'robot',   swatch: '#94a3b8', body: 0x64748b, pants: 0x334155, accent: 0x38bdf8 },
+    { id: 'ninja',   name: 'Ninja',   icon: '🥷', model: 'ninja',   swatch: '#1e293b', body: 0x0f172a, pants: 0x1e293b, accent: 0xef4444 },
+    { id: 'shark',   name: 'Shark',   icon: '🦈', model: 'shark',   swatch: '#0284c7', body: 0x0284c7, pants: 0x0c4a6e, accent: 0xe2e8f0 },
+    { id: 'knight',  name: 'Knight',  icon: '🛡️', model: 'knight',  swatch: '#a8a29e', body: 0x94a3b8, pants: 0x475569, accent: 0xf59e0b }
+  ];
+
+  F.WEAPONS = [
+    {
+      id: 'ar',
+      name: 'Assault Rifle',
+      short: 'AR',
+      damage: 22,
+      headMult: 1.65,
+      fireRate: 0.135,
+      magSize: 30,
+      reloadTime: 1.6,
+      range: 130,
+      spread: 0.022,
+      adsSpread: 0.006,
+      pellets: 1,
+      auto: true,
+      color: 0xfef08a,
+      tracerWidth: 0.055,
+      recoil: 0.011,
+      fov: 50
+    },
+    {
+      id: 'shotgun',
+      name: 'Pump Shotgun',
+      short: 'SHOTGUN',
+      damage: 16, // x7 pellets = up to 112
+      headMult: 1.5,
+      fireRate: 0.78,
+      magSize: 8,
+      reloadTime: 2.0,
+      range: 28,
+      spread: 0.095,
+      adsSpread: 0.068,
+      pellets: 7,
+      auto: false,
+      color: 0xfdba74,
+      tracerWidth: 0.045,
+      recoil: 0.038,
+      fov: 58
+    },
+    {
+      id: 'sniper',
+      name: 'Bolt Sniper',
+      short: 'SNIPER',
+      damage: 92,
+      headMult: 2.0,
+      fireRate: 1.25,
+      magSize: 5,
+      reloadTime: 2.2,
+      range: 220,
+      spread: 0.045,
+      adsSpread: 0.001,
+      pellets: 1,
+      auto: false,
+      color: 0x93c5fd,
+      tracerWidth: 0.085,
+      recoil: 0.055,
+      fov: 18
+    }
+  ];
+})(window.FORTITE);
