@@ -955,6 +955,68 @@
       cape.rotation.x = 0.16;
       cape.castShadow = true;
       torso.add(cape);
+    } else if (model === 'pickle') {
+      // Hilarious giant bumpy Pickle costume!
+      clearGroup(torso);
+      clearGroup(headPivot);
+      const pickleMat = new THREE.MeshStandardMaterial({
+        color: 0x4d8b22,
+        emissive: 0x162b08,
+        emissiveIntensity: 0.18,
+        roughness: 0.58,
+        metalness: 0.02
+      });
+      const bumpMat = new THREE.MeshStandardMaterial({ color: 0x346315, roughness: 0.72 });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 1.24, 16), pickleMat);
+      body.position.set(0, 0.25, 0);
+      body.castShadow = true;
+      torso.add(body);
+
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), pickleMat);
+      top.position.set(0, 0.87, 0);
+      top.castShadow = true;
+      torso.add(top);
+
+      const bot = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 12), pickleMat);
+      bot.position.set(0, -0.37, 0);
+      torso.add(bot);
+
+      // Cute bumpy pickle ridges around the body
+      const bumps = [
+        [-0.22, 0.5, -0.15], [0.24, 0.38, -0.14], [-0.25, 0.12, 0.1],
+        [0.26, -0.05, 0.08], [-0.18, -0.22, -0.18], [0.16, 0.65, 0.16],
+        [0.0, 0.1, 0.28], [-0.2, 0.72, 0.08], [0.21, -0.24, -0.16]
+      ];
+      bumps.forEach(([bx, by, bz]) => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), bumpMat);
+        b.position.set(bx, by, bz);
+        torso.add(b);
+      });
+
+      // Little pickle stem on top
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 0.18, 8), stemMat);
+      stem.position.set(0.03, 1.15, 0.02);
+      stem.rotation.z = -0.3;
+      torso.add(stem);
+
+      // Big goofy cartoon eyes & happy smile
+      [-0.1, 0.1].forEach((ex) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ew.position.set(ex, 0.66, -0.25);
+        torso.add(ew);
+        const ep = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        ep.position.set(ex, 0.66, -0.295);
+        torso.add(ep);
+      });
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.018, 6, 12, Math.PI), bumpMat);
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.52, -0.27);
+      torso.add(smile);
+
+      leftArm.position.x = -0.34;
+      rightArm.position.x = 0.34;
     }
 
     function setWeapon(id) {
