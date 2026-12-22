@@ -562,6 +562,271 @@
       cape.rotation.x = 0.14;
       cape.castShadow = true;
       torso.add(cape);
+    } else if (model === 'santa') {
+      // Jolly Santa with red velvet coat, white fur trim, fluffy beard & floppy Santa hat!
+      const whiteFur = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+      const santaRed = new THREE.MeshStandardMaterial({ color: 0xcc1818, roughness: 0.72 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.8 });
+
+      // Plump jolly belly & white vertical coat trim
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), santaRed);
+      belly.scale.set(1.02, 0.85, 0.92);
+      belly.position.set(0, -0.08, -0.04);
+      torso.add(belly);
+
+      const trimV = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.66, 0.08), whiteFur);
+      trimV.position.set(0, 0.0, -0.25);
+      torso.add(trimV);
+
+      const trimHem = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 8, 18), whiteFur);
+      trimHem.rotation.x = Math.PI / 2;
+      trimHem.position.set(0, -0.34, 0);
+      torso.add(trimHem);
+
+      const buckleS = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.06), goldMat);
+      buckleS.position.set(0, -0.18, -0.33);
+      torso.add(buckleS);
+
+      // Fluffy white beard & mustache
+      const beard = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), whiteFur);
+      beard.scale.set(1.05, 1.05, 0.75);
+      beard.position.set(0, 0.1, -0.13);
+      headPivot.add(beard);
+
+      const stache = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.065, 0.08), whiteFur);
+      stache.position.set(0, 0.21, -0.23);
+      headPivot.add(stache);
+
+      // Red Santa hat with white brim & pom-pom
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.052, 8, 20), whiteFur);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.set(0, 0.43, 0);
+      headPivot.add(brim);
+
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.48, 12), santaRed);
+      hat.position.set(0, 0.63, 0.06);
+      hat.rotation.x = -0.35;
+      hat.castShadow = true;
+      headPivot.add(hat);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), whiteFur);
+      pom.position.set(0, 0.8, 0.22);
+      headPivot.add(pom);
+    } else if (model === 'grouch') {
+      // Mischievous fuzzy lime-green holiday Grouch!
+      const grinchMat = new THREE.MeshStandardMaterial({ color: 0x52b81f, emissive: 0x163805, emissiveIntensity: 0.2, roughness: 0.9 });
+      const yellowEye = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+      const redHat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.75 });
+      const whiteFur = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+
+      clearGroup(headPivot);
+      const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 14), grinchMat);
+      gHead.scale.set(0.95, 1.08, 1.0);
+      gHead.position.y = 0.28;
+      gHead.castShadow = true;
+      headPivot.add(gHead);
+
+      // Mischievous glowing yellow eyes & angry brows
+      [-0.08, 0.08].forEach((ex) => {
+        const ey = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), yellowEye);
+        ey.position.set(ex, 0.31, -0.22);
+        headPivot.add(ey);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.04), new THREE.MeshBasicMaterial({ color: 0x14532d }));
+        brow.position.set(ex, 0.36, -0.22);
+        brow.rotation.z = ex < 0 ? -0.35 : 0.35;
+        headPivot.add(brow);
+      });
+
+      const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0x14532d }));
+      smirk.rotation.z = Math.PI + 0.12;
+      smirk.position.set(0.01, 0.2, -0.23);
+      headPivot.add(smirk);
+
+      // Red sneaky holiday hat
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 18), whiteFur);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.set(0, 0.46, 0);
+      headPivot.add(brim);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.42, 10), redHat);
+      hat.position.set(0, 0.65, 0.06);
+      hat.rotation.x = -0.35;
+      headPivot.add(hat);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), whiteFur);
+      pom.position.set(0, 0.82, 0.2);
+      headPivot.add(pom);
+
+      // Fuzzy green collar ruff
+      const ruff = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.06, 8, 16), grinchMat);
+      ruff.rotation.x = Math.PI / 2;
+      ruff.position.set(0, 0.32, 0);
+      torso.add(ruff);
+    } else if (model === 'spongey') {
+      // Iconic square yellow Spongey parody with white shirt, red tie & brown square pants!
+      clearGroup(torso);
+      clearGroup(headPivot);
+      const spongeYellow = new THREE.MeshStandardMaterial({
+        color: 0xffc800,
+        emissive: 0x3b2800,
+        emissiveIntensity: 0.25,
+        roughness: 0.68
+      });
+      const holeMat = new THREE.MeshStandardMaterial({ color: 0xd99b00, roughness: 0.9 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const brownPants = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+      const redTie = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+
+      const sqBody = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.84, 0.42), spongeYellow);
+      sqBody.position.set(0, 0.34, 0);
+      sqBody.castShadow = true;
+      torso.add(sqBody);
+
+      // Cute sponge pores/holes
+      [[-0.26, 0.62], [0.28, 0.56], [-0.28, 0.14], [0.24, 0.18]].forEach(([hx, hy]) => {
+        const pore = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), holeMat);
+        pore.rotation.x = Math.PI / 2;
+        pore.position.set(hx, hy, -0.21);
+        torso.add(pore);
+      });
+
+      // White shirt + brown square pants
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 0.44), whiteMat);
+      shirt.position.set(0, -0.14, 0);
+      torso.add(shirt);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.05), redTie);
+      tie.position.set(0, -0.18, -0.24);
+      torso.add(tie);
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.22, 0.44), brownPants);
+      shorts.position.set(0, -0.32, 0);
+      torso.add(shorts);
+
+      // Big cheerful blue eyes + nose + buck teeth!
+      [-0.14, 0.14].forEach((ex) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ew.position.set(ex, 0.42, -0.22);
+        torso.add(ew);
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+        iris.position.set(ex, 0.42, -0.295);
+        torso.add(iris);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        pupil.position.set(ex, 0.42, -0.33);
+        torso.add(pupil);
+      });
+      const sNose = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.14, 8), spongeYellow);
+      sNose.rotation.x = Math.PI / 2;
+      sNose.position.set(0, 0.3, -0.28);
+      torso.add(sNose);
+      [-0.045, 0.045].forEach((tx) => {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.08, 0.04), whiteMat);
+        tooth.position.set(tx, 0.15, -0.23);
+        torso.add(tooth);
+      });
+
+      leftArm.position.x = -0.45;
+      rightArm.position.x = 0.45;
+    } else if (model === 'irontitan') {
+      // Sleek crimson & gold armored hero parody with glowing cyan chest reactor!
+      clearGroup(headPivot);
+      const armorRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.25, metalness: 0.85 });
+      const armorGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88 });
+      const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), armorRed);
+      helm.scale.set(0.95, 1.08, 1.0);
+      helm.position.y = 0.28;
+      helm.castShadow = true;
+      headPivot.add(helm);
+
+      const faceplate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.12), armorGold);
+      faceplate.position.set(0, 0.27, -0.19);
+      headPivot.add(faceplate);
+
+      [-0.075, 0.075].forEach((ex) => {
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.028, 0.04), cyanGlow);
+        slit.position.set(ex, 0.32, -0.25);
+        headPivot.add(slit);
+      });
+
+      // Glowing chest arc reactor
+      const reactorRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 18), armorGold);
+      reactorRing.position.set(0, 0.14, -0.23);
+      torso.add(reactorRing);
+      const reactor = new THREE.Mesh(new THREE.CircleGeometry(0.082, 16), cyanGlow);
+      reactor.position.set(0, 0.14, -0.235);
+      reactor.rotation.y = Math.PI;
+      torso.add(reactor);
+
+      // Gold armor shoulder caps
+      const gCapL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), armorGold);
+      gCapL.position.set(0, 0.03, 0);
+      leftArm.add(gCapL);
+      const gCapR = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), armorGold);
+      gCapR.position.set(0, 0.03, 0);
+      rightArm.add(gCapR);
+    } else if (model === 'starguard') {
+      // Star-spangled shield hero parody with winged helmet & round shield on back!
+      const heroBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.35 });
+      const heroRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.3 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.3 });
+
+      // Helmet wing accents
+      [-0.22, 0.22].forEach((wx) => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.18), whiteMat);
+        wing.position.set(wx, 0.4, 0.04);
+        wing.rotation.x = 0.25;
+        headPivot.add(wing);
+      });
+
+      // Chest star emblem
+      const starBadge = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), whiteMat);
+      starBadge.scale.set(1.0, 1.0, 0.3);
+      starBadge.position.set(0, 0.15, -0.24);
+      torso.add(starBadge);
+
+      // Iconic round concentric shield mounted on the back!
+      const shieldGroup = new THREE.Group();
+      shieldGroup.position.set(0, 0.08, 0.34);
+      const sOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24), heroRed);
+      sOuter.rotation.x = Math.PI / 2;
+      shieldGroup.add(sOuter);
+      const sWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 24), whiteMat);
+      sWhite.rotation.x = Math.PI / 2;
+      shieldGroup.add(sWhite);
+      const sInner = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.07, 24), heroRed);
+      sInner.rotation.x = Math.PI / 2;
+      shieldGroup.add(sInner);
+      const sCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 24), heroBlue);
+      sCenter.rotation.x = Math.PI / 2;
+      shieldGroup.add(sCenter);
+      const sStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), whiteMat);
+      sStar.position.z = 0.04;
+      shieldGroup.add(sStar);
+      torso.add(shieldGroup);
+    } else if (model === 'megasmash') {
+      // Huge muscular green Titan parody with purple shorts!
+      const hulkGreen = new THREE.MeshStandardMaterial({ color: 0x1e9e35, roughness: 0.65, metalness: 0.04 });
+      const purpleShorts = new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.85 });
+
+      clearGroup(torso);
+      const bigChest = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.32, 0.82, 14), hulkGreen);
+      bigChest.scale.set(1.12, 1.0, 0.78);
+      bigChest.castShadow = true;
+      torso.add(bigChest);
+
+      const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.28, 12), purpleShorts);
+      shorts.scale.set(1.08, 1.0, 0.8);
+      shorts.position.y = -0.34;
+      torso.add(shorts);
+
+      // Re-tint skin to emerald green & scale arms up bulky!
+      headPivot.children.forEach((ch) => {
+        if (ch.material === skinMat) ch.material = hulkGreen;
+      });
+      leftArm.position.x = -0.52;
+      rightArm.position.x = 0.52;
+      leftArm.scale.set(1.38, 1.12, 1.38);
+      rightArm.scale.set(1.38, 1.12, 1.38);
+      leftLeg.scale.set(1.22, 1.0, 1.22);
+      rightLeg.scale.set(1.22, 1.0, 1.22);
     }
 
     function setWeapon(id) {

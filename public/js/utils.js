@@ -85,14 +85,20 @@ window.FORTITE = window.FORTITE || {};
   ];
 
   F.SKINS = [
-    { id: 'soldier', name: 'Soldier', icon: '🪖', model: 'soldier', swatch: '#0ea5e9', body: 0x0ea5e9, pants: 0x1e293b, accent: 0xfacc15 },
-    { id: 'banana',  name: 'Banana',  icon: '🍌', model: 'banana',  swatch: '#facc15', body: 0xffc800, pants: 0xca8a04, accent: 0x5c3310 },
-    { id: 'girl',    name: 'Sparkle', icon: '👩', model: 'girl',    swatch: '#ec4899', body: 0xec4899, pants: 0x1e293b, accent: 0x22d3ee },
-    { id: 'hotdog',  name: 'Hot Dog', icon: '🌭', model: 'hotdog',  swatch: '#f97316', body: 0xb91c1c, pants: 0xd97706, accent: 0xfacc15 },
-    { id: 'robot',   name: 'Mecha',   icon: '🤖', model: 'robot',   swatch: '#94a3b8', body: 0x64748b, pants: 0x334155, accent: 0x38bdf8 },
-    { id: 'ninja',   name: 'Ninja',   icon: '🥷', model: 'ninja',   swatch: '#1e293b', body: 0x0f172a, pants: 0x1e293b, accent: 0xef4444 },
-    { id: 'shark',   name: 'Shark',   icon: '🦈', model: 'shark',   swatch: '#0284c7', body: 0x0284c7, pants: 0x0c4a6e, accent: 0xe2e8f0 },
-    { id: 'knight',  name: 'Knight',  icon: '🛡️', model: 'knight',  swatch: '#a8a29e', body: 0x94a3b8, pants: 0x475569, accent: 0xf59e0b }
+    { id: 'soldier',   name: 'Soldier',    icon: '🪖', model: 'soldier',   swatch: '#0ea5e9', body: 0x0ea5e9, pants: 0x1e293b, accent: 0xfacc15 },
+    { id: 'banana',    name: 'Banana',     icon: '🍌', model: 'banana',    swatch: '#facc15', body: 0xffc800, pants: 0xca8a04, accent: 0x5c3310 },
+    { id: 'girl',      name: 'Sparkle',    icon: '👩', model: 'girl',      swatch: '#ec4899', body: 0xec4899, pants: 0x1e293b, accent: 0x22d3ee },
+    { id: 'hotdog',    name: 'Hot Dog',    icon: '🌭', model: 'hotdog',    swatch: '#f97316', body: 0xb91c1c, pants: 0xd97706, accent: 0xfacc15 },
+    { id: 'robot',     name: 'Mecha',      icon: '🤖', model: 'robot',     swatch: '#94a3b8', body: 0x64748b, pants: 0x334155, accent: 0x38bdf8 },
+    { id: 'ninja',     name: 'Ninja',      icon: '🥷', model: 'ninja',     swatch: '#1e293b', body: 0x0f172a, pants: 0x1e293b, accent: 0xef4444 },
+    { id: 'shark',     name: 'Shark',      icon: '🦈', model: 'shark',     swatch: '#0284c7', body: 0x0284c7, pants: 0x0c4a6e, accent: 0xe2e8f0 },
+    { id: 'knight',    name: 'Knight',     icon: '🛡️', model: 'knight',    swatch: '#a8a29e', body: 0x94a3b8, pants: 0x475569, accent: 0xf59e0b },
+    { id: 'santa',     name: 'Santa',      icon: '🎅', model: 'santa',     swatch: '#dc2626', body: 0xcc1818, pants: 0xb91c1c, accent: 0xffffff },
+    { id: 'grouch',    name: 'Grouch',     icon: '🎄', model: 'grouch',    swatch: '#4d9e1f', body: 0x52b81f, pants: 0x3f8f18, accent: 0xdc2626 },
+    { id: 'spongey',   name: 'Spongey',    icon: '🧽', model: 'spongey',   swatch: '#ffc800', body: 0xffc800, pants: 0x78350f, accent: 0xdc2626 },
+    { id: 'irontitan', name: 'Iron Titan', icon: '🔴', model: 'irontitan', swatch: '#b91c1c', body: 0xb91c1c, pants: 0x991b1b, accent: 0xf59e0b },
+    { id: 'starguard', name: 'Star Guard', icon: '⭐', model: 'starguard', swatch: '#1d4ed8', body: 0x1d4ed8, pants: 0x1e3a8a, accent: 0xdc2626 },
+    { id: 'megasmash', name: 'Mega Smash', icon: '💪', model: 'megasmash', swatch: '#16a34a', body: 0x1e9e35, pants: 0x6b21a8, accent: 0x14532d }
   ];
 
   F.WEAPONS = [

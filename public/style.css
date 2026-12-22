@@ -994,6 +994,17 @@ html, body {
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-bottom: 14px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.skin-grid::-webkit-scrollbar {
+  width: 6px;
+}
+.skin-grid::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
 }
 
 .skin-card {
