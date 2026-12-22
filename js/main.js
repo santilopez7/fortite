@@ -35,6 +35,11 @@
   let victoryDancing = false;
   let confettiTimer = 0;
 
+  // Spectator state (for online multiplayer after elimination)
+  let specTarget = null;
+  let specPlacement = 1;
+  let specIndex = 0;
+
   // Shrinking Storm Circle state
   const STORM_PHASES = [
     { wait: 20, shrink: 24, radius: 58, dps: 2 },
@@ -314,6 +319,8 @@
     bots = [];
     if (lobbyGroup) lobbyGroup.visible = true;
     if (stormWall) stormWall.visible = false;
+    specTarget = null;
+    document.getElementById('spectator-bar').classList.add('hidden');
     F.ui.setStormUI(20, false, false);
     rebuildLobbyCharacter();
     setReadyState(false);
@@ -634,6 +641,8 @@
     rightDown = false;
     victoryDancing = false;
     confettiTimer = 0;
+    specTarget = null;
+    document.getElementById('spectator-bar').classList.add('hidden');
     mode = 'playing';
 
     F.ui.showScreen('game');
@@ -870,12 +879,61 @@
     return n;
   }
 
+  function getSpectateCandidates() {
+    // Prefer living remote human players first, then living bots
+    const humans = Array.from(remotePlayers.values()).filter((p) => p.alive);
+    const livingBots = bots.filter((b) => b.alive);
+    return humans.concat(livingBots);
+  }
+
+  function updateSpectatorTarget(delta = 0) {
+    const list = getSpectateCandidates();
+    if (list.length === 0) {
+      specTarget = null;
+      return false;
+    }
+    if (delta !== 0 || !specTarget || !specTarget.alive) {
+      specIndex = ((specIndex + delta) % list.length + list.length) % list.length;
+      specTarget = list[specIndex];
+    }
+    const nameEl = document.getElementById('spec-name');
+    if (nameEl && specTarget) {
+      nameEl.textContent = specTarget.name + (specTarget.isRemote ? ' (ONLINE)' : '');
+    }
+    return true;
+  }
+
+  function enterSpectatorMode(placement) {
+    mode = 'spectating';
+    specPlacement = placement;
+    specIndex = 0;
+    if (document.pointerLockElement) document.exitPointerLock();
+    F.ui.setCrosshair(false, false, false);
+    F.building.hideGhost();
+    document.getElementById('hud').classList.add('hidden');
+    if (updateSpectatorTarget(0)) {
+      document.getElementById('spectator-bar').classList.remove('hidden');
+      F.ui.showBanner(`ELIMINATED (#${placement}) — SPECTATING`, 2.4);
+    } else {
+      endMatch(false, placement);
+    }
+  }
+
   function checkMatchEnd() {
-    if (mode !== 'playing') return;
+    if (mode !== 'playing' && mode !== 'spectating') return;
     const alive = getAliveCount();
-    if (!player.alive) {
-      endMatch(false, alive + 1);
-    } else if (alive === 1 && player.alive) {
+    if (mode === 'playing' && !player.alive) {
+      const placement = alive + 1;
+      // In online multiplayer, spectate remaining players until the match ends!
+      if (F.net && F.net.connected && getSpectateCandidates().length > 0) {
+        enterSpectatorMode(placement);
+      } else {
+        endMatch(false, placement);
+      }
+    } else if (mode === 'spectating' && alive <= 1) {
+      document.getElementById('spectator-bar').classList.add('hidden');
+      endMatch(false, specPlacement);
+    } else if (mode === 'playing' && alive === 1 && player.alive) {
       endMatch(true, 1);
     }
   }
@@ -964,13 +1022,13 @@
     bloomTimer = Math.max(0, bloomTimer - dt);
     shootAnimTimer = Math.max(0, shootAnimTimer - dt);
 
-    // Movement input
+    // Movement input (WASD + Arrow Keys)
     let ix = 0;
     let iz = 0;
-    if (keys['KeyW']) iz += 1;
-    if (keys['KeyS']) iz -= 1;
-    if (keys['KeyD']) ix += 1;
-    if (keys['KeyA']) ix -= 1;
+    if (keys['KeyW'] || keys['ArrowUp']) iz += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) iz -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
 
     const fwdX = -Math.sin(player.yaw);
     const fwdZ = -Math.cos(player.yaw);
@@ -1078,7 +1136,15 @@
 
   function bindEvents() {
     document.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && (mode === 'playing' || mode === 'spectating')) {
+        e.preventDefault();
+      }
       keys[e.code] = true;
+      if (mode === 'spectating') {
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') updateSpectatorTarget(1);
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') updateSpectatorTarget(-1);
+        return;
+      }
       if (mode !== 'playing') return;
 
       if (e.code === 'Digit1') selectSlot(0);
@@ -1176,6 +1242,9 @@
     document.getElementById('restart-pause-btn').addEventListener('click', startMatch);
     document.getElementById('lobby-pause-btn').addEventListener('click', enterLobby);
     document.getElementById('lobby-end-btn').addEventListener('click', enterLobby);
+    document.getElementById('spec-lobby-btn').addEventListener('click', enterLobby);
+    document.getElementById('spec-prev-btn').addEventListener('click', () => updateSpectatorTarget(-1));
+    document.getElementById('spec-next-btn').addEventListener('click', () => updateSpectatorTarget(1));
     document.getElementById('resume-btn').addEventListener('click', () => {
       if (mode === 'paused') {
         mode = 'playing';
@@ -1260,6 +1329,40 @@
             alive: player.alive
           });
         }
+      }
+      F.ui.updateEffects(dt, camera);
+    } else if (mode === 'spectating') {
+      matchTime += dt;
+      updateStorm(dt);
+      for (const b of bots) {
+        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide);
+      }
+      for (const rp of remotePlayers.values()) {
+        if (!rp.alive) continue;
+        const oldX = rp.x, oldZ = rp.z;
+        rp.x = F.lerp(rp.x, rp.tx, Math.min(1, dt * 14));
+        rp.y = F.lerp(rp.y, rp.ty, Math.min(1, dt * 14));
+        rp.z = F.lerp(rp.z, rp.tz, Math.min(1, dt * 14));
+        rp.charMesh.root.position.set(rp.x, rp.y, rp.z);
+        rp.charMesh.root.rotation.y = rp.yaw;
+        const spd = Math.hypot(rp.x - oldX, rp.z - oldZ) / Math.max(dt, 0.001);
+        F.animateCharacter(rp.charMesh, spd, rp.grounded, dt, rp.pitch, false);
+      }
+      if (!updateSpectatorTarget(0)) {
+        document.getElementById('spectator-bar').classList.add('hidden');
+        endMatch(false, specPlacement);
+      } else if (specTarget) {
+        const rightX = Math.cos(specTarget.yaw);
+        const rightZ = -Math.sin(specTarget.yaw);
+        const backX = Math.sin(specTarget.yaw);
+        const backZ = Math.cos(specTarget.yaw);
+        const cx = specTarget.x + rightX * 0.9 + backX * 6.0;
+        const cz = specTarget.z + rightZ * 0.9 + backZ * 6.0;
+        const cy = Math.max(F.getTerrainHeight(cx, cz) + 0.9, specTarget.y + 2.5);
+        camera.fov = F.lerp(camera.fov, 65, Math.min(1, dt * 8));
+        camera.updateProjectionMatrix();
+        camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
+        camera.lookAt(specTarget.x, specTarget.y + 1.45, specTarget.z);
       }
       F.ui.updateEffects(dt, camera);
     } else if (mode === 'ended' && victoryDancing && player) {
