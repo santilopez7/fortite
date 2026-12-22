@@ -22,11 +22,13 @@
   let bloomTimer = 0;
   let shootAnimTimer = 0;
 
-  // Lobby state
+  // Lobby state (dedicated blue Fortnite-style studio scene!)
+  let lobbyScene = null;
   let selectedSkin = F.SKINS[0];
   let lobbyGroup = null;
   let lobbyChar = null;
-  let lobbySpinYaw = 0.25;
+  let lobbyOthers = new Map(); // id -> { group, charMesh, skin, name, tagEl }
+  let lobbySpinYaw = 0.2;
   let lobbyDragging = false;
   let lobbyLastX = 0;
   let isReady = false;
@@ -104,39 +106,90 @@
   }
 
   function initLobbyStage() {
-    lobbyGroup = new THREE.Group();
-    const sx = 0;
-    const sz = 24;
-    const sy = F.getTerrainHeight(sx, sz);
-    lobbyGroup.position.set(sx, sy, sz);
+    // Dedicated separate blue Fortnite-style Lobby Scene
+    lobbyScene = new THREE.Scene();
 
-    // Glowing holographic pedestal
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.1, 2.5, 0.35, 24),
-      new THREE.MeshLambertMaterial({ color: 0x1e293b })
+    // Smooth iconic blue radial-style gradient backdrop
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = 4;
+    bgCanvas.height = 256;
+    const ctx = bgCanvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0.0, '#0a2558');
+    g.addColorStop(0.45, '#1554a6');
+    g.addColorStop(0.75, '#1e81d6');
+    g.addColorStop(1.0, '#0c3069');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 256);
+    const bgTex = new THREE.CanvasTexture(bgCanvas);
+    bgTex.encoding = THREE.sRGBEncoding;
+    lobbyScene.background = bgTex;
+
+    // Bright studio lighting so every skin pops clearly
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e3a8a, 1.0);
+    lobbyScene.add(hemi);
+    const key = new THREE.DirectionalLight(0xffffff, 1.25);
+    key.position.set(6, 10, 8);
+    lobbyScene.add(key);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.75);
+    rim.position.set(-7, 5, -6);
+    lobbyScene.add(rim);
+
+    // Wide sleek blue studio floor
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 18, 0.4, 48),
+      new THREE.MeshStandardMaterial({ color: 0x103670, roughness: 0.55, metalness: 0.2 })
     );
-    base.position.y = 0.17;
-    base.receiveShadow = true;
-    lobbyGroup.add(base);
+    floor.position.y = -0.2;
+    lobbyScene.add(floor);
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(2.05, 0.08, 10, 32),
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(6.8, 0.08, 10, 64),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
     );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.36;
-    lobbyGroup.add(ring);
+    outerRing.rotation.x = Math.PI / 2;
+    outerRing.position.y = 0.02;
+    lobbyScene.add(outerRing);
 
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.2, 0.04, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 })
+    );
+    innerRing.rotation.x = Math.PI / 2;
+    innerRing.position.y = 0.02;
+    lobbyScene.add(innerRing);
+
+    // Center player pedestal
+    lobbyGroup = new THREE.Group();
+    lobbyGroup.position.set(0, 0, 0);
+    lobbyGroup.add(createLobbyPedestal(1.35, 0x38bdf8));
+    lobbyScene.add(lobbyGroup);
+    rebuildLobbyCharacter();
+  }
+
+  function createLobbyPedestal(radius, ringColor) {
+    const pg = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius * 1.15, 0.26, 28),
+      new THREE.MeshStandardMaterial({ color: 0x0f2547, roughness: 0.45, metalness: 0.35 })
+    );
+    base.position.y = 0.13;
+    pg.add(base);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 0.96, 0.05, 8, 32),
+      new THREE.MeshBasicMaterial({ color: ringColor })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.27;
+    pg.add(ring);
     const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(1.98, 32),
-      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.28 })
+      new THREE.CircleGeometry(radius * 0.92, 28),
+      new THREE.MeshBasicMaterial({ color: ringColor, transparent: true, opacity: 0.24 })
     );
     disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.36;
-    lobbyGroup.add(disc);
-
-    scene.add(lobbyGroup);
-    rebuildLobbyCharacter();
+    disc.position.y = 0.27;
+    pg.add(disc);
+    return pg;
   }
 
   function rebuildLobbyCharacter() {
@@ -150,10 +203,81 @@
       pants: selectedSkin.pants,
       accent: selectedSkin.accent
     });
-    lobbyChar.root.position.set(0, 0.35, 0);
+    lobbyChar.root.position.set(0, 0.26, 0);
     lobbyChar.root.rotation.y = lobbySpinYaw;
     lobbyChar.setWeapon('ar');
     lobbyGroup.add(lobbyChar.root);
+  }
+
+  function syncLobbySquad() {
+    if (!lobbyScene) return;
+    const myId = F.net && F.net.myId;
+    const others = (F.net && F.net.connected)
+      ? Array.from(roomRoster.values()).filter((p) => p.id !== myId)
+      : [];
+
+    const activeIds = new Set(others.map((o) => o.id));
+    for (const [id, entry] of lobbyOthers.entries()) {
+      if (!activeIds.has(id)) {
+        if (entry.group.parent) lobbyScene.remove(entry.group);
+        if (entry.tagEl) entry.tagEl.remove();
+        lobbyOthers.delete(id);
+      }
+    }
+
+    // Fan other players nicely on left/right pedestals next to you!
+    const slots = [
+      { x: -2.05, z: -0.75, yaw: 0.28 },
+      { x: 2.05, z: -0.75, yaw: -0.28 },
+      { x: -3.85, z: -1.65, yaw: 0.4 },
+      { x: 3.85, z: -1.65, yaw: -0.4 },
+      { x: -5.4, z: -2.6, yaw: 0.48 },
+      { x: 5.4, z: -2.6, yaw: -0.48 }
+    ];
+
+    const container = document.getElementById('damage-numbers');
+    others.slice(0, slots.length).forEach((meta, idx) => {
+      const slot = slots[idx];
+      let entry = lobbyOthers.get(meta.id);
+      const sk = findSkin(meta.skin);
+      if (!entry || entry.skin !== sk.id) {
+        if (entry) {
+          if (entry.group.parent) lobbyScene.remove(entry.group);
+          if (entry.tagEl) entry.tagEl.remove();
+        }
+        const g = new THREE.Group();
+        g.add(createLobbyPedestal(1.12, 0x60a5fa));
+        const cm = F.createCharacterMesh({
+          model: sk.model,
+          body: sk.body,
+          pants: sk.pants,
+          accent: sk.accent
+        });
+        cm.root.position.set(0, 0.26, 0);
+        cm.root.rotation.y = slot.yaw;
+        cm.setWeapon('ar');
+        g.add(cm.root);
+        lobbyScene.add(g);
+
+        const tagEl = document.createElement('div');
+        tagEl.className = 'team-tag blue';
+        tagEl.textContent = `${sk.icon || ''} ${meta.name}`;
+        if (container) container.appendChild(tagEl);
+
+        entry = { group: g, charMesh: cm, skin: sk.id, name: meta.name, tagEl };
+        lobbyOthers.set(meta.id, entry);
+      } else {
+        entry.name = meta.name;
+        entry.tagEl.textContent = `${sk.icon || ''} ${meta.name}`;
+      }
+      entry.group.position.set(slot.x, 0, slot.z);
+    });
+  }
+
+  function clearLobbyTags() {
+    for (const entry of lobbyOthers.values()) {
+      if (entry.tagEl) entry.tagEl.style.display = 'none';
+    }
   }
 
   function buildSkinPicker() {
@@ -338,6 +462,7 @@
     }
     bots = [];
     if (lobbyGroup) lobbyGroup.visible = true;
+    syncLobbySquad();
     if (stormWall) stormWall.visible = false;
     if (busGroup) busGroup.visible = false;
     if (gliderMesh) gliderMesh.visible = false;
@@ -611,6 +736,7 @@
       chip.textContent = `${sk.icon || ''} ${p.name}${p.id === F.net.myId ? ' (you)' : ''}`;
       el.appendChild(chip);
     }
+    syncLobbySquad();
   }
 
   function spawnRemotePlayer(meta) {
@@ -848,6 +974,7 @@
 
     setReadyState(false);
     if (lobbyGroup) lobbyGroup.visible = false;
+    clearLobbyTags();
     resetStorm(opts.stormX, opts.stormZ);
 
     // Clean old characters
@@ -1642,21 +1769,40 @@
     F.effects.update(dt);
 
     if (mode === 'title') {
-      // Live 3D Fortnite-style lobby camera focused on your character pedestal
+      // Dedicated blue Fortnite-style lobby scene with your squad standing side-by-side!
       if (lobbyGroup && lobbyChar) {
         if (!lobbyDragging) lobbySpinYaw += dt * 0.22;
         lobbyChar.root.rotation.y = lobbySpinYaw;
-        // Subtle idle breathing animation
         lobbyChar.torso.position.y = 1.06 + Math.sin(time * 2.4) * 0.02;
         lobbyChar.headPivot.position.y = 1.46 + Math.sin(time * 2.4) * 0.02;
         lobbyChar.rightArm.rotation.x = 0.25 + Math.sin(time * 1.8) * 0.04;
         lobbyChar.leftArm.rotation.x = Math.sin(time * 1.6) * 0.05;
 
-        const base = lobbyGroup.position;
-        camera.fov = F.lerp(camera.fov, 48, Math.min(1, dt * 8));
+        const w = window.innerWidth, h = window.innerHeight;
+        const count = lobbyOthers.size;
+        const camZ = count >= 3 ? 8.2 : count >= 1 ? 6.9 : 5.4;
+        const camY = count >= 1 ? 2.25 : 1.95;
+        camera.fov = F.lerp(camera.fov, 46, Math.min(1, dt * 8));
         camera.updateProjectionMatrix();
-        camera.position.set(base.x, base.y + 2.0, base.z + 5.6);
-        camera.lookAt(base.x, base.y + 1.35, base.z);
+        camera.position.set(0, camY, camZ);
+        camera.lookAt(0, 1.32, count >= 1 ? -0.5 : 0);
+
+        // Animate teammates standing next to you + project nameplates
+        for (const entry of lobbyOthers.values()) {
+          entry.charMesh.torso.position.y = 1.06 + Math.sin(time * 2.2 + entry.group.position.x) * 0.02;
+          entry.charMesh.headPivot.position.y = 1.46 + Math.sin(time * 2.2 + entry.group.position.x) * 0.02;
+          entry.charMesh.rightArm.rotation.x = 0.25 + Math.sin(time * 1.7 + entry.group.position.x) * 0.04;
+          if (entry.tagEl) {
+            const p = new THREE.Vector3(entry.group.position.x, 2.38, entry.group.position.z).project(camera);
+            if (p.z > 1) {
+              entry.tagEl.style.display = 'none';
+            } else {
+              entry.tagEl.style.display = 'block';
+              entry.tagEl.style.left = ((p.x * 0.5 + 0.5) * w) + 'px';
+              entry.tagEl.style.top = ((-p.y * 0.5 + 0.5) * h) + 'px';
+            }
+          }
+        }
       }
 
       if (isReady) {
@@ -1671,6 +1817,8 @@
           startMatch();
         }
       }
+      renderer.render(lobbyScene, camera);
+      return;
     } else if (mode === 'playing') {
       matchTime += dt;
       updateStorm(dt);
