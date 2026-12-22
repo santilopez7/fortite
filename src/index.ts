@@ -9,6 +9,7 @@ interface PlayerMeta {
   id: string;
   name: string;
   skin: string;
+  team: string;
   ready: boolean;
   alive: boolean;
   x: number;
@@ -44,6 +45,7 @@ export class GameRoom extends DurableObject<Env> {
     const id = crypto.randomUUID().slice(0, 8);
     const name = (url.searchParams.get("name") || "Player").slice(0, 16);
     const skin = (url.searchParams.get("skin") || "soldier").slice(0, 20);
+    const team = (url.searchParams.get("team") || "solo").slice(0, 10);
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -52,6 +54,7 @@ export class GameRoom extends DurableObject<Env> {
       id,
       name,
       skin,
+      team,
       ready: false,
       alive: true,
       x: 0,
@@ -105,6 +108,7 @@ export class GameRoom extends DurableObject<Env> {
       case "meta": {
         if (typeof msg.name === "string") current.name = msg.name.slice(0, 16);
         if (typeof msg.skin === "string") current.skin = msg.skin.slice(0, 20);
+        if (typeof msg.team === "string") current.team = msg.team.slice(0, 10);
         if (typeof msg.ready === "boolean") current.ready = msg.ready;
         this.players.set(current.id, current);
         ws.serializeAttachment(current);

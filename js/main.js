@@ -40,6 +40,22 @@
   let specPlacement = 1;
   let specIndex = 0;
 
+  // Battle Bus + Glider state
+  let busGroup = null;
+  let busPhase = 'none'; // 'none' | 'bus' | 'glide'
+  let busT = 0;
+  let busStart = { x: -95, z: -40 };
+  let busEnd = { x: 95, z: 40 };
+  let gliderMesh = null;
+
+  // Emotes, Teams, Pickaxe & Touch state
+  let activeEmote = null; // null | 'dance' | 'floss' | 'wave' | 'spin'
+  let emoteMenuOpen = false;
+  let selectedTeam = 'solo';
+  let teamTags = new Map(); // id -> DOM element
+  let pickSwingTimer = 0;
+  let touchMove = { x: 0, z: 0 };
+
   // Shrinking Storm Circle state
   const STORM_PHASES = [
     { wait: 20, shrink: 24, radius: 58, dps: 2 },
@@ -73,8 +89,12 @@
     initLobbyStage();
     buildSkinPicker();
     initUsernameInput();
+    initTeamSelect();
     initOnlineLobby();
     initStormWall();
+    initBattleBus();
+    initEmoteMenu();
+    initTouchControls();
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -319,6 +339,13 @@
     bots = [];
     if (lobbyGroup) lobbyGroup.visible = true;
     if (stormWall) stormWall.visible = false;
+    if (busGroup) busGroup.visible = false;
+    if (gliderMesh) gliderMesh.visible = false;
+    busPhase = 'none';
+    activeEmote = null;
+    emoteMenuOpen = false;
+    document.getElementById('bus-prompt').classList.add('hidden');
+    document.getElementById('emote-menu').classList.add('hidden');
     specTarget = null;
     document.getElementById('spectator-bar').classList.add('hidden');
     F.ui.setStormUI(20, false, false);
@@ -347,6 +374,220 @@
         F.net.send({ type: 'meta', name: playerName });
       }
     });
+  }
+
+  function initTeamSelect() {
+    const sel = document.getElementById('team-select');
+    if (!sel) return;
+    sel.addEventListener('change', () => {
+      selectedTeam = sel.value || 'solo';
+      if (F.net && F.net.connected) {
+        F.net.send({ type: 'meta', team: selectedTeam });
+      }
+    });
+  }
+
+  function initBattleBus() {
+    busGroup = new THREE.Group();
+    const busBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.35 });
+    const busGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.5 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15, metalness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 7.6), busBlue);
+    body.castShadow = true;
+    busGroup.add(body);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.45, 7.7), busGold);
+    stripe.position.y = -0.3;
+    busGroup.add(stripe);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.9, 6.2), glass);
+    win.position.y = 0.55;
+    busGroup.add(win);
+    // Hot-air balloon above bus
+    const balloon = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 12), busBlue);
+    balloon.position.y = 5.4;
+    balloon.scale.set(1, 1.18, 1);
+    busGroup.add(balloon);
+    const bStripe = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.18, 8, 22), busGold);
+    bStripe.rotation.x = Math.PI / 2;
+    bStripe.position.y = 5.4;
+    busGroup.add(bStripe);
+    const cordL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), busGold);
+    cordL.position.set(-0.9, 2.7, 0);
+    busGroup.add(cordL);
+    const cordR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), busGold);
+    cordR.position.set(0.9, 2.7, 0);
+    busGroup.add(cordR);
+    busGroup.visible = false;
+    scene.add(busGroup);
+
+    // Simple glider wing mesh attached above player while gliding
+    gliderMesh = new THREE.Group();
+    const wing = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.12, 1.25),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, metalness: 0.3 })
+    );
+    wing.position.y = 2.65;
+    gliderMesh.add(wing);
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.06, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.6 })
+    );
+    bar.position.y = 2.15;
+    gliderMesh.add(bar);
+    gliderMesh.visible = false;
+    scene.add(gliderMesh);
+  }
+
+  function initEmoteMenu() {
+    document.querySelectorAll('.emote-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerEmote(btn.dataset.emote);
+      });
+    });
+  }
+
+  function triggerEmote(kind) {
+    if (mode !== 'playing' || !player || !player.alive || busPhase !== 'none') return;
+    activeEmote = kind;
+    emoteMenuOpen = false;
+    document.getElementById('emote-menu').classList.add('hidden');
+    if (kind === 'dance' || kind === 'floss' || kind === 'wave' || kind === 'spin') {
+      F.audio.hit(true, false);
+    }
+    lockPointer();
+  }
+
+  function stopEmote() {
+    if (!activeEmote) return;
+    activeEmote = null;
+    if (player && player.charMesh) {
+      player.charMesh.torso.rotation.z = 0;
+      player.charMesh.headPivot.rotation.z = 0;
+      player.charMesh.leftArm.rotation.z = 0;
+      player.charMesh.rightArm.rotation.z = 0;
+      player.charMesh.leftLeg.rotation.z = 0;
+      player.charMesh.rightLeg.rotation.z = 0;
+      if (player.charMesh.gunSlot) player.charMesh.gunSlot.visible = true;
+    }
+  }
+
+  function initTouchControls() {
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (!isTouch) return;
+    const tc = document.getElementById('touch-controls');
+    if (!tc) return;
+    tc.classList.remove('hidden');
+
+    const joy = document.getElementById('touch-joy');
+    const knob = document.getElementById('touch-knob');
+    let joyId = null;
+    joy.addEventListener('touchstart', (e) => {
+      if (e.changedTouches.length > 0) joyId = e.changedTouches[0].identifier;
+    }, { passive: true });
+    joy.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== joyId) continue;
+        const rect = joy.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = F.clamp((t.clientX - cx) / 48, -1, 1);
+        const dy = F.clamp((t.clientY - cy) / 48, -1, 1);
+        touchMove.x = dx;
+        touchMove.z = -dy;
+        knob.style.transform = `translate(${dx * 32}px, ${dy * 32}px)`;
+      }
+    }, { passive: true });
+    const resetJoy = () => {
+      joyId = null;
+      touchMove.x = 0;
+      touchMove.z = 0;
+      knob.style.transform = 'translate(0px, 0px)';
+    };
+    joy.addEventListener('touchend', resetJoy);
+    joy.addEventListener('touchcancel', resetJoy);
+
+    // Drag right half of screen to look around
+    const canvas = document.getElementById('game-canvas');
+    let lookId = null, lastLX = 0, lastLY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (mode !== 'playing') return;
+      for (const t of e.changedTouches) {
+        if (t.clientX > window.innerWidth * 0.4 && lookId === null) {
+          lookId = t.identifier;
+          lastLX = t.clientX;
+          lastLY = t.clientY;
+        }
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (mode !== 'playing' || !player) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookId) {
+          player.yaw -= (t.clientX - lastLX) * 0.006;
+          player.pitch = F.clamp(player.pitch - (t.clientY - lastLY) * 0.005, -0.95, 0.95);
+          lastLX = t.clientX;
+          lastLY = t.clientY;
+        }
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { lookId = null; });
+
+    document.getElementById('t-shoot').addEventListener('touchstart', () => { mouseDown = true; handlePlayerPrimaryAction(); }, { passive: true });
+    document.getElementById('t-shoot').addEventListener('touchend', () => { mouseDown = false; }, { passive: true });
+    document.getElementById('t-jump').addEventListener('touchstart', () => {
+      if (busPhase === 'bus') jumpFromBus();
+      else keys['Space'] = true;
+    }, { passive: true });
+    document.getElementById('t-jump').addEventListener('touchend', () => { keys['Space'] = false; }, { passive: true });
+    document.getElementById('t-ads').addEventListener('touchstart', () => { rightDown = !rightDown; }, { passive: true });
+    document.getElementById('t-wall').addEventListener('touchstart', () => toggleBuild('wall'), { passive: true });
+    document.getElementById('t-ramp').addEventListener('touchstart', () => toggleBuild('ramp'), { passive: true });
+    document.getElementById('t-reload').addEventListener('touchstart', () => startReload(), { passive: true });
+    document.getElementById('t-emote').addEventListener('touchstart', () => {
+      emoteMenuOpen = !emoteMenuOpen;
+      document.getElementById('emote-menu').classList.toggle('hidden', !emoteMenuOpen);
+    }, { passive: true });
+  }
+
+  function jumpFromBus() {
+    if (busPhase !== 'bus' || !player) return;
+    busPhase = 'glide';
+    document.getElementById('bus-prompt').classList.add('hidden');
+    player.charMesh.root.visible = true;
+    player.vy = -2.0;
+    F.audio.jump();
+  }
+
+  function updateTeamTags() {
+    const container = document.getElementById('damage-numbers');
+    if (!container || !player) return;
+    for (const [id, tag] of teamTags.entries()) {
+      const rp = remotePlayers.get(id);
+      if (!rp || !rp.alive || selectedTeam === 'solo' || rp.team !== selectedTeam) {
+        tag.remove();
+        teamTags.delete(id);
+      }
+    }
+    if (selectedTeam === 'solo') return;
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const rp of remotePlayers.values()) {
+      if (!rp.alive || rp.team !== selectedTeam) continue;
+      let tag = teamTags.get(rp.id);
+      if (!tag) {
+        tag = document.createElement('div');
+        tag.className = 'team-tag ' + selectedTeam;
+        tag.textContent = `★ ${rp.name}`;
+        container.appendChild(tag);
+        teamTags.set(rp.id, tag);
+      }
+      const proj = new THREE.Vector3(rp.x, rp.y + 2.55, rp.z).project(camera);
+      if (proj.z > 1) {
+        tag.style.display = 'none';
+      } else {
+        tag.style.display = 'block';
+        tag.style.left = ((proj.x * 0.5 + 0.5) * w) + 'px';
+        tag.style.top = ((-proj.y * 0.5 + 0.5) * h) + 'px';
+      }
+    }
   }
 
   function findSkin(id) {
@@ -391,6 +632,7 @@
       id: meta.id,
       name: meta.name || 'Player',
       skin: sk.id,
+      team: meta.team || 'solo',
       alive: true,
       x: meta.x || 0,
       y,
@@ -559,6 +801,7 @@
     return {
       isPlayer: true,
       name: playerName,
+      team: selectedTeam,
       alive: true,
       x: sx,
       y: sy,
@@ -642,7 +885,20 @@
     victoryDancing = false;
     confettiTimer = 0;
     specTarget = null;
+    activeEmote = null;
+    emoteMenuOpen = false;
+    document.getElementById('emote-menu').classList.add('hidden');
     document.getElementById('spectator-bar').classList.add('hidden');
+    // Launch on the Battle Bus across the island!
+    const ang = F.rand(0, Math.PI * 2);
+    busStart = { x: Math.cos(ang) * -92, z: Math.sin(ang) * -92 };
+    busEnd = { x: Math.cos(ang) * 92, z: Math.sin(ang) * 92 };
+    busT = 0;
+    busPhase = 'bus';
+    if (busGroup) busGroup.visible = true;
+    if (gliderMesh) gliderMesh.visible = false;
+    document.getElementById('bus-prompt').classList.remove('hidden');
+    player.charMesh.root.visible = false;
     mode = 'playing';
 
     F.ui.showScreen('game');
@@ -666,14 +922,16 @@
 
   function selectSlot(idx) {
     if (mode !== 'playing' || !player || !player.alive) return;
+    stopEmote();
     buildKind = null;
     F.building.hideGhost();
     action = null;
     player.slot = idx;
     if (idx <= 2) {
       player.charMesh.setWeapon(F.WEAPONS[idx].id);
+    } else if (idx === 5) {
+      player.charMesh.setWeapon('pickaxe');
     }
-    // Auto-start consuming if player picks shield/medkit? Let click trigger it, feels cleaner!
   }
 
   function startReload() {
@@ -696,7 +954,35 @@
   }
 
   function handlePlayerPrimaryAction() {
-    if (mode !== 'playing' || !player || !player.alive) return;
+    if (mode !== 'playing' || !player || !player.alive || busPhase !== 'none') return;
+    stopEmote();
+
+    // 0. Pickaxe harvesting (trees, rocks, built walls for free Wood!)
+    if (player.slot === 5) {
+      if (pickSwingTimer > 0) return;
+      pickSwingTimer = 0.38;
+      F.audio.build();
+      const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const origin = new THREE.Vector3(player.x, player.y + 1.4, player.z);
+      const hit = F.effects.castShot(origin, camDir, 4.6, player, allActors);
+      if (hit.type === 'map' && hit.collider.destructible) {
+        hit.collider.hp -= 35;
+        player.wood += 15;
+        F.effects.spawnBurst(hit.pos, hit.collider.type === 'tree' ? 0x22c55e : 0x94a3b8, 7, 5);
+        F.ui.spawnDamageNumber(hit.pos, 15, 'build');
+        if (hit.collider.hp <= 0) F.map.removeCollider(hit.collider, scene);
+      } else if (hit.type === 'build') {
+        const destroyed = F.building.damagePiece(hit.piece, 55);
+        player.wood += 10;
+        F.effects.spawnBurst(hit.pos, 0xc28144, destroyed ? 14 : 6, 6);
+        F.ui.spawnDamageNumber(hit.pos, 10, 'build');
+      } else if (hit.type === 'char') {
+        applyDamage(hit.target, 22, player, 'Pickaxe');
+        F.audio.hit(false, false);
+        F.ui.triggerHitMarker('normal');
+      }
+      return;
+    }
 
     // 1. Placing a built structure
     if (buildKind) {
@@ -825,6 +1111,10 @@
 
   function applyDamage(target, amount, attacker, weaponName) {
     if (!target.alive) return { killed: false, shieldHit: false };
+    // Friendly-fire protection in Duos mode
+    if (attacker && attacker.team && attacker.team !== 'solo' && target.team === attacker.team && attacker !== target) {
+      return { killed: false, shieldHit: false };
+    }
 
     let rem = amount;
     let shieldHit = false;
@@ -1021,14 +1311,41 @@
     player.fireTimer = Math.max(0, player.fireTimer - dt);
     bloomTimer = Math.max(0, bloomTimer - dt);
     shootAnimTimer = Math.max(0, shootAnimTimer - dt);
+    pickSwingTimer = Math.max(0, pickSwingTimer - dt);
 
-    // Movement input (WASD + Arrow Keys)
-    let ix = 0;
-    let iz = 0;
+    // 1. Riding the Battle Bus
+    if (busPhase === 'bus') {
+      busT += dt * 0.085;
+      const bx = F.lerp(busStart.x, busEnd.x, busT);
+      const bz = F.lerp(busStart.z, busEnd.z, busT);
+      const busYaw = Math.atan2(busEnd.x - busStart.x, busEnd.z - busStart.z);
+      player.x = bx;
+      player.y = 58;
+      player.z = bz;
+      if (busGroup) {
+        busGroup.position.set(bx, 58, bz);
+        busGroup.rotation.y = busYaw;
+      }
+      camera.fov = 68;
+      camera.updateProjectionMatrix();
+      camera.position.set(bx - Math.sin(busYaw) * 20, 66, bz - Math.cos(busYaw) * 20);
+      camera.lookAt(bx, 58, bz);
+      if (busT >= 0.98) jumpFromBus();
+      F.ui.renderMinimap(player, F.storm);
+      return;
+    }
+
+    // Movement input (WASD + Arrow Keys + Mobile Joystick)
+    let ix = touchMove.x;
+    let iz = touchMove.z;
     if (keys['KeyW'] || keys['ArrowUp']) iz += 1;
     if (keys['KeyS'] || keys['ArrowDown']) iz -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
     if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+
+    if ((Math.abs(ix) > 0.1 || Math.abs(iz) > 0.1) && activeEmote) {
+      stopEmote();
+    }
 
     const fwdX = -Math.sin(player.yaw);
     const fwdZ = -Math.cos(player.yaw);
@@ -1057,12 +1374,33 @@
 
     moveAndCollide(player, dt);
 
+    // Glider slow descent & auto-stow on landing
+    if (busPhase === 'glide') {
+      if (player.grounded) {
+        busPhase = 'none';
+        if (gliderMesh) gliderMesh.visible = false;
+        if (busGroup) busGroup.visible = false;
+      } else {
+        player.vy = Math.max(player.vy, -8.5);
+        if (gliderMesh) {
+          gliderMesh.visible = true;
+          gliderMesh.position.set(player.x, player.y, player.z);
+          gliderMesh.rotation.y = player.yaw;
+        }
+      }
+    }
+
     // Update character model
     player.charMesh.root.position.set(player.x, player.y, player.z);
     player.charMesh.root.rotation.y = player.yaw;
     const isScope = rightDown && !buildKind && player.slot === 2;
     player.charMesh.root.visible = !isScope;
-    F.animateCharacter(player.charMesh, Math.hypot(player.vx, player.vz), player.grounded, dt, player.pitch, shootAnimTimer > 0);
+    if (activeEmote) {
+      F.animateEmote(player.charMesh, activeEmote, clock.elapsedTime);
+    } else {
+      F.animateCharacter(player.charMesh, Math.hypot(player.vx, player.vz), player.grounded, dt, player.pitch, shootAnimTimer > 0 || pickSwingTimer > 0.15);
+    }
+    updateTeamTags();
 
     // Auto-fire for AR when holding left mouse button
     if (mouseDown && !buildKind && player.slot === 0 && !action) {
@@ -1147,11 +1485,21 @@
       }
       if (mode !== 'playing') return;
 
-      if (e.code === 'Digit1') selectSlot(0);
-      else if (e.code === 'Digit2') selectSlot(1);
-      else if (e.code === 'Digit3') selectSlot(2);
-      else if (e.code === 'Digit4') selectSlot(3);
+      if (e.code === 'Digit1') { if (emoteMenuOpen) triggerEmote('dance'); else selectSlot(0); }
+      else if (e.code === 'Digit2') { if (emoteMenuOpen) triggerEmote('floss'); else selectSlot(1); }
+      else if (e.code === 'Digit3') { if (emoteMenuOpen) triggerEmote('wave'); else selectSlot(2); }
+      else if (e.code === 'Digit4') { if (emoteMenuOpen) triggerEmote('spin'); else selectSlot(3); }
       else if (e.code === 'Digit5') selectSlot(4);
+      else if (e.code === 'KeyV' || e.code === 'Digit0') selectSlot(5);
+      else if (e.code === 'KeyT') {
+        emoteMenuOpen = !emoteMenuOpen;
+        document.getElementById('emote-menu').classList.toggle('hidden', !emoteMenuOpen);
+        if (emoteMenuOpen && document.pointerLockElement) document.exitPointerLock();
+        else if (!emoteMenuOpen) lockPointer();
+      }
+      else if (e.code === 'Space' && busPhase === 'bus') {
+        jumpFromBus();
+      }
       else if (e.code === 'KeyR') startReload();
       else if (e.code === 'KeyQ') toggleBuild('wall');
       else if (e.code === 'KeyC') toggleBuild('ramp');
@@ -1226,7 +1574,7 @@
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
     document.addEventListener('pointerlockchange', () => {
-      if (mode === 'playing' && !document.pointerLockElement) {
+      if (mode === 'playing' && !emoteMenuOpen && !document.pointerLockElement) {
         mode = 'paused';
         mouseDown = false;
         rightDown = false;

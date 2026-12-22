@@ -76,6 +76,23 @@
         </div>
       </div>
 
+      <!-- Battle Bus drop prompt -->
+      <div id="bus-prompt" class="bus-prompt hidden">
+        <div class="bus-title">BATTLE BUS</div>
+        <div class="bus-sub">Press <span class="key-badge">SPACE</span> to Jump &nbsp;•&nbsp; Steer with <b>WASD / Arrows</b></div>
+      </div>
+
+      <!-- Emote Picker Bar (T) -->
+      <div id="emote-menu" class="emote-menu hidden">
+        <div class="emote-title">EMOTES (1-4 or Click • T to Close)</div>
+        <div class="emote-grid">
+          <button type="button" class="emote-btn" data-emote="dance">1. Victory</button>
+          <button type="button" class="emote-btn" data-emote="floss">2. Floss</button>
+          <button type="button" class="emote-btn" data-emote="wave">3. Wave</button>
+          <button type="button" class="emote-btn" data-emote="spin">4. Spin</button>
+        </div>
+      </div>
+
       <!-- Interaction Prompt -->
       <div id="interact-prompt" class="hidden">
         <span class="key-badge">E</span>
@@ -102,6 +119,11 @@
         </div>
 
         <div id="hotbar">
+          <div class="slot pick-slot" data-slot="5">
+            <span class="slot-key">V</span>
+            <span class="slot-name">PICKAXE</span>
+            <span class="slot-badge">⛏</span>
+          </div>
           <div class="slot active" data-slot="0">
             <span class="slot-key">1</span>
             <span class="slot-name">AR</span>
@@ -139,6 +161,22 @@
             <div class="build-key" id="bk-ramp"><span>C</span>Ramp</div>
             <div class="build-key" id="bk-floor"><span>X</span>Floor</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Controls (auto-shown on touch screens) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-joy" class="touch-joy">
+          <div id="touch-knob" class="touch-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <button type="button" id="t-shoot" class="t-btn t-fire">FIRE</button>
+          <button type="button" id="t-jump" class="t-btn">JUMP</button>
+          <button type="button" id="t-ads" class="t-btn">ADS</button>
+          <button type="button" id="t-wall" class="t-btn">WALL</button>
+          <button type="button" id="t-ramp" class="t-btn">RAMP</button>
+          <button type="button" id="t-reload" class="t-btn">R</button>
+          <button type="button" id="t-emote" class="t-btn">🕺</button>
         </div>
       </div>
 
@@ -203,6 +241,15 @@
         <div id="online-roster" class="online-roster hidden"></div>
 
         <div class="lobby-row">
+          <label for="team-select">TEAM</label>
+          <select id="team-select">
+            <option value="solo" selected>Solo (FFA)</option>
+            <option value="blue">Duos • Blue Team</option>
+            <option value="red">Duos • Red Team</option>
+          </select>
+        </div>
+
+        <div class="lobby-row">
           <label for="bot-count-select">MATCH SIZE</label>
           <select id="bot-count-select">
             <option value="7">8 Players (Fast)</option>
@@ -217,7 +264,7 @@
         <div class="controls-grid lobby-controls">
           <div><b>WASD / Arrows</b> Move • <b>Space</b> Jump • <b>Shift</b> Sprint</div>
           <div><b>LMB</b> Shoot / Build • <b>RMB</b> ADS / Scope</div>
-          <div><b>1-3</b> Guns • <b>4-5</b> Heal • <b>R</b> Reload</div>
+          <div><b>1-3</b> Guns • <b>4-5</b> Heal • <b>V</b> Pickaxe • <b>T</b> Emote</div>
           <div><b>Q</b> Wall • <b>C</b> Ramp • <b>X</b> Floor • <b>E</b> Chest</div>
         </div>
       </div>

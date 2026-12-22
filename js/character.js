@@ -74,6 +74,22 @@
       lensRing.rotation.x = Math.PI / 2;
       lensRing.position.set(0, 0.12, -0.4);
       g.add(lensRing);
+    } else if (kind === 'pickaxe') {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.88, 8), new THREE.MeshStandardMaterial({ color: 0x78492a, roughness: 0.85 }));
+      handle.rotation.x = Math.PI / 2;
+      handle.position.set(0, 0, -0.35);
+      g.add(handle);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.075, 0.09), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.85 }));
+      head.position.set(0, 0, -0.74);
+      g.add(head);
+      const tipL = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.16, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.7 }));
+      tipL.rotation.z = Math.PI / 2;
+      tipL.position.set(-0.33, 0, -0.74);
+      g.add(tipL);
+      const tipR = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.16, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.7 }));
+      tipR.rotation.z = -Math.PI / 2;
+      tipR.position.set(0.33, 0, -0.74);
+      g.add(tipR);
     }
     return g;
   }
@@ -311,7 +327,8 @@
     const gunModels = {
       ar: createGunMesh('ar'),
       shotgun: createGunMesh('shotgun'),
-      sniper: createGunMesh('sniper')
+      sniper: createGunMesh('sniper'),
+      pickaxe: createGunMesh('pickaxe')
     };
     Object.values(gunModels).forEach((m) => gunSlot.add(m));
     rightArm.add(gunSlot);
@@ -1158,5 +1175,38 @@
     charMesh.rightLeg.rotation.x = -Math.sin(beat) * 0.55;
     charMesh.leftLeg.rotation.z = Math.max(0, sway) * 0.22;
     charMesh.rightLeg.rotation.z = Math.min(0, sway) * 0.22;
+  };
+
+  F.animateEmote = function (charMesh, kind, time) {
+    if (kind === 'dance') {
+      F.animateVictoryDance(charMesh, time);
+      return;
+    }
+    if (charMesh.gunSlot) charMesh.gunSlot.visible = false;
+    const t = time * 8.0;
+    if (kind === 'floss') {
+      const s = Math.sin(t * 1.15);
+      charMesh.torso.rotation.z = -s * 0.22;
+      charMesh.torso.position.y = 1.06 + Math.abs(Math.sin(t * 1.15)) * 0.06;
+      charMesh.leftArm.rotation.x = -0.35;
+      charMesh.rightArm.rotation.x = -0.35;
+      charMesh.leftArm.rotation.z = s * 0.95 - 0.15;
+      charMesh.rightArm.rotation.z = s * 0.95 + 0.15;
+      charMesh.leftLeg.rotation.z = -s * 0.1;
+      charMesh.rightLeg.rotation.z = -s * 0.1;
+    } else if (kind === 'wave') {
+      charMesh.torso.rotation.z = Math.sin(t * 0.4) * 0.06;
+      charMesh.rightArm.rotation.x = -2.85;
+      charMesh.rightArm.rotation.z = 0.45 + Math.sin(t * 1.5) * 0.42;
+      charMesh.leftArm.rotation.x = 0.12;
+      charMesh.leftArm.rotation.z = -0.1;
+      charMesh.headPivot.rotation.z = Math.sin(t * 0.4) * 0.12;
+    } else if (kind === 'spin') {
+      charMesh.leftArm.rotation.z = -1.35;
+      charMesh.rightArm.rotation.z = 1.35;
+      charMesh.leftArm.rotation.x = 0;
+      charMesh.rightArm.rotation.x = 0;
+      charMesh.root.rotation.y += 0.12;
+    }
   };
 })(window.FORTITE);

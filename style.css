@@ -1180,3 +1180,171 @@ html, body {
   font-size: 11px;
   border-radius: 7px;
 }
+
+/* Battle Bus Drop Prompt */
+.bus-prompt {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(6px);
+  border: 2px solid #38bdf8;
+  border-radius: 14px;
+  padding: 12px 24px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.bus-title {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 2.5px;
+  color: #fde047;
+  margin-bottom: 4px;
+}
+
+.bus-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+/* Emote Picker Menu */
+.emote-menu {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(10px);
+  border: 2.5px solid #facc15;
+  border-radius: 16px;
+  padding: 16px 18px;
+  text-align: center;
+  pointer-events: auto;
+  z-index: 15;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+}
+
+.emote-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #facc15;
+  margin-bottom: 10px;
+}
+
+.emote-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.emote-btn {
+  background: rgba(30, 58, 138, 0.85);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.emote-btn:hover {
+  border-color: #facc15;
+  transform: scale(1.04);
+}
+
+.slot.pick-slot.active {
+  border-color: #f59e0b;
+}
+
+.slot.pick-slot .slot-badge {
+  color: #fbbf24;
+}
+
+/* Floating teammate nametags */
+.team-tag {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 8px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+
+.team-tag.blue {
+  background: rgba(29, 78, 216, 0.85);
+  border: 1px solid #93c5fd;
+}
+
+.team-tag.red {
+  background: rgba(185, 28, 28, 0.85);
+  border: 1px solid #fca5a5;
+}
+
+/* Mobile / Touch Controls */
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.touch-joy {
+  position: absolute;
+  bottom: 92px;
+  left: 22px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, 0.82);
+  border: 2px solid #fff;
+}
+
+.touch-actions {
+  position: absolute;
+  bottom: 92px;
+  right: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.t-btn {
+  height: 52px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  font-size: 11px;
+  font-weight: 900;
+  touch-action: none;
+}
+
+.t-btn.t-fire {
+  grid-column: span 2;
+  background: rgba(239, 68, 68, 0.82);
+  border-color: #fca5a5;
+  font-size: 14px;
+}
