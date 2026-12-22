@@ -1150,31 +1150,90 @@
   };
 
   F.animateVictoryDance = function (charMesh, time) {
-    // Upbeat rhythmic Fortnite-style victory celebration dance
-    const beat = time * 8.5;
-    const bounce = Math.abs(Math.sin(beat));
-    const sway = Math.sin(beat * 0.5);
-
-    // Hide gun briefly so arms wave freely in celebration
+    // Choreographed 4-move hype Fortnite-style Victory Dance routine!
     if (charMesh.gunSlot) charMesh.gunSlot.visible = false;
 
-    charMesh.torso.position.y = 1.06 + bounce * 0.16;
-    charMesh.torso.rotation.z = sway * 0.18;
-    charMesh.headPivot.position.y = 1.46 + bounce * 0.16;
-    charMesh.headPivot.rotation.x = -0.15 + Math.sin(beat) * 0.12;
-    charMesh.headPivot.rotation.y = sway * 0.25;
+    const beat = time * 8.2;
+    const bounce = Math.abs(Math.sin(beat));
+    const phase = Math.floor(time / 2.2) % 4; // Cycles through 4 distinct hype moves
 
-    // Alternating high arm pumps / floss-style groove
-    charMesh.leftArm.rotation.x = -2.4 + Math.sin(beat) * 0.75;
-    charMesh.leftArm.rotation.z = -0.55 - Math.abs(sway) * 0.45;
-    charMesh.rightArm.rotation.x = -2.4 - Math.sin(beat) * 0.75;
-    charMesh.rightArm.rotation.z = 0.55 + Math.abs(sway) * 0.45;
-
-    // Happy shuffle & kick steps
-    charMesh.leftLeg.rotation.x = Math.sin(beat) * 0.55;
-    charMesh.rightLeg.rotation.x = -Math.sin(beat) * 0.55;
-    charMesh.leftLeg.rotation.z = Math.max(0, sway) * 0.22;
-    charMesh.rightLeg.rotation.z = Math.min(0, sway) * 0.22;
+    if (phase === 0) {
+      // Move 1: High-Energy Floss Groove
+      const s = Math.sin(beat * 1.15);
+      charMesh.torso.position.y = 1.06 + bounce * 0.1;
+      charMesh.torso.rotation.z = -s * 0.24;
+      charMesh.torso.rotation.x = 0.06;
+      charMesh.headPivot.position.y = 1.46 + bounce * 0.1;
+      charMesh.headPivot.rotation.y = s * 0.22;
+      charMesh.headPivot.rotation.z = -s * 0.14;
+      charMesh.leftArm.rotation.x = -0.35 + s * 0.35;
+      charMesh.rightArm.rotation.x = -0.35 - s * 0.35;
+      charMesh.leftArm.rotation.z = s * 1.05 - 0.18;
+      charMesh.rightArm.rotation.z = s * 1.05 + 0.18;
+      charMesh.leftLeg.rotation.x = Math.sin(beat * 0.5) * 0.18;
+      charMesh.rightLeg.rotation.x = -Math.sin(beat * 0.5) * 0.18;
+      charMesh.leftLeg.rotation.z = -s * 0.14;
+      charMesh.rightLeg.rotation.z = -s * 0.14;
+    } else if (phase === 1) {
+      // Move 2: Hype Electro Shuffle & Fist Pumps
+      const kick = Math.sin(beat);
+      charMesh.torso.position.y = 1.06 + bounce * 0.2;
+      charMesh.torso.rotation.z = Math.sin(beat * 0.5) * 0.18;
+      charMesh.torso.rotation.x = -0.08;
+      charMesh.headPivot.position.y = 1.46 + bounce * 0.2;
+      charMesh.headPivot.rotation.x = Math.sin(beat) * 0.18;
+      charMesh.headPivot.rotation.y = Math.sin(beat * 0.5) * 0.32;
+      charMesh.leftArm.rotation.x = -2.2 + kick * 1.1;
+      charMesh.rightArm.rotation.x = -2.2 - kick * 1.1;
+      charMesh.leftArm.rotation.z = -0.45 - Math.abs(kick) * 0.35;
+      charMesh.rightArm.rotation.z = 0.45 + Math.abs(kick) * 0.35;
+      charMesh.leftLeg.rotation.x = Math.max(-0.2, kick * 0.85);
+      charMesh.rightLeg.rotation.x = Math.max(-0.2, -kick * 0.85);
+      charMesh.leftLeg.rotation.z = Math.max(0, kick) * 0.28;
+      charMesh.rightLeg.rotation.z = Math.min(0, kick) * 0.28;
+    } else if (phase === 2) {
+      // Move 3: Champion Jump Spin!
+      const hop = Math.abs(Math.sin(beat * 0.9));
+      charMesh.torso.position.y = 1.06 + hop * 0.32;
+      charMesh.torso.rotation.z = Math.sin(beat) * 0.12;
+      charMesh.torso.rotation.x = -0.1;
+      charMesh.headPivot.position.y = 1.46 + hop * 0.32;
+      charMesh.headPivot.rotation.x = -0.22;
+      charMesh.headPivot.rotation.y = 0;
+      charMesh.leftArm.rotation.x = -2.75;
+      charMesh.rightArm.rotation.x = -2.75;
+      charMesh.leftArm.rotation.z = -0.75 + Math.sin(beat) * 0.2;
+      charMesh.rightArm.rotation.z = 0.75 - Math.sin(beat) * 0.2;
+      charMesh.leftLeg.rotation.x = hop * 0.45;
+      charMesh.rightLeg.rotation.x = -hop * 0.25;
+      charMesh.leftLeg.rotation.z = -0.18;
+      charMesh.rightLeg.rotation.z = 0.18;
+      charMesh.root.rotation.y += 0.11;
+    } else {
+      // Move 4: Victory Dab Switch!
+      const side = Math.sin(beat * 0.5) >= 0 ? 1 : -1;
+      charMesh.torso.position.y = 1.06 + bounce * 0.14;
+      charMesh.torso.rotation.z = side * 0.22;
+      charMesh.torso.rotation.x = 0.16;
+      charMesh.headPivot.position.y = 1.46 + bounce * 0.14;
+      charMesh.headPivot.rotation.x = 0.32;
+      charMesh.headPivot.rotation.y = -side * 0.55;
+      if (side > 0) {
+        charMesh.leftArm.rotation.x = -1.65;
+        charMesh.leftArm.rotation.z = -1.35;
+        charMesh.rightArm.rotation.x = -1.9;
+        charMesh.rightArm.rotation.z = -0.85;
+      } else {
+        charMesh.rightArm.rotation.x = -1.65;
+        charMesh.rightArm.rotation.z = 1.35;
+        charMesh.leftArm.rotation.x = -1.9;
+        charMesh.leftArm.rotation.z = 0.85;
+      }
+      charMesh.leftLeg.rotation.x = Math.sin(beat) * 0.28;
+      charMesh.rightLeg.rotation.x = -Math.sin(beat) * 0.28;
+      charMesh.leftLeg.rotation.z = -side * 0.15;
+      charMesh.rightLeg.rotation.z = side * 0.15;
+    }
   };
 
   F.animateEmote = function (charMesh, kind, time) {
