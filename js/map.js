@@ -1,4 +1,101 @@
 (function (F) {
+  function makeCanvasTexture(size, drawFn, repeatX = 1, repeatY = 1) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createWorldTextures() {
+    // Organic grass / soil micro-detail texture (multiplies vertex colors)
+    const grass = makeCanvasTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#e8ece3';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1600; i++) {
+        const x = Math.random() * s;
+        const y = Math.random() * s;
+        const shade = 195 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgb(${shade - 6}, ${shade + 4}, ${shade - 12})`;
+        ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 5);
+      }
+      for (let i = 0; i < 180; i++) {
+        ctx.fillStyle = 'rgba(85, 110, 60, 0.16)';
+        ctx.fillRect(Math.random() * s, Math.random() * s, 1.5, 6 + Math.random() * 6);
+      }
+    }, 28, 28);
+
+    // Realistic wood plank grain texture
+    const wood = makeCanvasTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#c4874d';
+      ctx.fillRect(0, 0, s, s);
+      const planks = 4;
+      const ph = s / planks;
+      for (let p = 0; p < planks; p++) {
+        const py = p * ph;
+        const tint = (p % 2 === 0 ? 8 : -8) + (Math.random() * 12 - 6);
+        ctx.fillStyle = `rgb(${182 + tint}, ${124 + tint * 0.7}, ${72 + tint * 0.5})`;
+        ctx.fillRect(0, py, s, ph - 2);
+        // Grain lines
+        for (let g = 0; g < 24; g++) {
+          ctx.fillStyle = `rgba(92, 52, 22, ${0.08 + Math.random() * 0.12})`;
+          ctx.fillRect(0, py + Math.random() * ph, s, 1.2);
+        }
+        // Plank seam
+        ctx.fillStyle = 'rgba(60, 32, 12, 0.65)';
+        ctx.fillRect(0, py + ph - 2, s, 2);
+      }
+    }, 2, 2);
+
+    // Weathered stone brick texture
+    const stone = makeCanvasTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 0, s, s);
+      const rows = 6;
+      const rh = s / rows;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * 32;
+        for (let c = -1; c < 5; c++) {
+          const bx = c * 64 + offset;
+          const by = r * rh;
+          const v = 132 + Math.floor(Math.random() * 36);
+          ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 10})`;
+          ctx.fillRect(bx + 2, by + 2, 60, rh - 4);
+          // Subtle speckle
+          for (let k = 0; k < 10; k++) {
+            ctx.fillStyle = `rgba(40, 50, 60, ${0.08 + Math.random() * 0.1})`;
+            ctx.fillRect(bx + 4 + Math.random() * 52, by + 4 + Math.random() * (rh - 8), 3, 2);
+          }
+        }
+      }
+    }, 2, 2);
+
+    // Sparkling ocean ripple texture
+    const water = makeCanvasTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#0c88c4';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 220; i++) {
+        const x = Math.random() * s;
+        const y = Math.random() * s;
+        const w = 18 + Math.random() * 34;
+        ctx.fillStyle = `rgba(210, 245, 255, ${0.08 + Math.random() * 0.12})`;
+        ctx.fillRect(x, y, w, 2.5);
+      }
+      for (let i = 0; i < 140; i++) {
+        ctx.fillStyle = `rgba(4, 60, 105, ${0.14 + Math.random() * 0.12})`;
+        ctx.fillRect(Math.random() * s, Math.random() * s, 24 + Math.random() * 28, 3);
+      }
+    }, 22, 22);
+
+    return { grass, wood, stone, water };
+  }
+
   F.map = {
     colliders: [],   // Static AABB colliders: {minX,maxX,minY,maxY,minZ,maxZ, hp, maxHp, mesh, destructible, woodYield, type}
     chests: [],      // { x, y, z, opened, mesh, lid, glow, beacon }
@@ -7,6 +104,7 @@
     rocks: [],
     poiMarkers: [],  // For minimap rendering
     ocean: null,
+    textures: null,
 
     init(scene) {
       this.colliders = [];
@@ -15,6 +113,8 @@
       this.trees = [];
       this.rocks = [];
       this.poiMarkers = [];
+      this.textures = createWorldTextures();
+      F.woodTexture = this.textures.wood;
 
       this._buildSkyAndLights(scene);
       this._buildTerrain(scene);
@@ -28,43 +128,83 @@
     },
 
     _buildSkyAndLights(scene) {
-      scene.background = new THREE.Color(0x5ec8ff);
-      scene.fog = new THREE.FogExp2(0x8cd6ff, 0.0048);
+      scene.background = new THREE.Color(0x6ec3f5);
+      scene.fog = new THREE.FogExp2(0x9fd7f5, 0.0038);
 
-      const hemi = new THREE.HemisphereLight(0xdff4ff, 0x4c7c3b, 0.85);
-      hemi.position.set(0, 80, 0);
+      // Realistic gradient sky dome (deep azure zenith -> soft sunlit horizon)
+      const skyCanvas = document.createElement('canvas');
+      skyCanvas.width = 4;
+      skyCanvas.height = 256;
+      const sctx = skyCanvas.getContext('2d');
+      const grad = sctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, '#1e5ba8');
+      grad.addColorStop(0.35, '#4c9ee3');
+      grad.addColorStop(0.55, '#a8dcf7');
+      grad.addColorStop(0.7, '#e7f4fb');
+      grad.addColorStop(1.0, '#8cc4e8');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 4, 256);
+      const skyTex = new THREE.CanvasTexture(skyCanvas);
+      skyTex.encoding = THREE.sRGBEncoding;
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(360, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+      );
+      scene.add(skyDome);
+
+      // Warm glowing sun disc
+      const sunDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(12, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfff8dc, fog: false })
+      );
+      sunDisc.position.set(160, 155, 110);
+      scene.add(sunDisc);
+
+      const hemi = new THREE.HemisphereLight(0xd9efff, 0x3b5c2d, 0.85);
+      hemi.position.set(0, 90, 0);
       scene.add(hemi);
 
-      const sun = new THREE.DirectionalLight(0xfff5db, 1.15);
-      sun.position.set(75, 110, 55);
+      const sun = new THREE.DirectionalLight(0xfff1cf, 1.45);
+      sun.position.set(85, 115, 60);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
       sun.shadow.camera.near = 20;
-      sun.shadow.camera.far = 260;
-      const d = 115;
+      sun.shadow.camera.far = 280;
+      const d = 120;
       sun.shadow.camera.left = -d;
       sun.shadow.camera.right = d;
       sun.shadow.camera.top = d;
       sun.shadow.camera.bottom = -d;
-      sun.shadow.bias = -0.0005;
+      sun.shadow.bias = -0.0004;
       scene.add(sun);
 
-      // Stylized fluffy clouds
-      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      // Subtle cool rim fill light from opposite side for realistic 3D depth
+      const fill = new THREE.DirectionalLight(0x9bd0ff, 0.35);
+      fill.position.set(-70, 50, -60);
+      scene.add(fill);
+
+      // Stylized volumetric-feel clouds
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 1.0,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.88
+      });
       for (let i = 0; i < 18; i++) {
         const g = new THREE.Group();
-        const puffs = F.randInt(3, 5);
+        const puffs = F.randInt(4, 6);
         for (let p = 0; p < puffs; p++) {
-          const r = F.rand(3.8, 7.5);
-          const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), cloudMat);
-          m.position.set(p * 4.5 - 8, F.rand(-1, 1.5), F.rand(-2.5, 2.5));
-          m.scale.set(1.2, 0.58, 0.9);
+          const r = F.rand(4.2, 8.2);
+          const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), cloudMat);
+          m.position.set(p * 4.5 - 10, F.rand(-1, 1.6), F.rand(-2.8, 2.8));
+          m.scale.set(1.3, 0.52, 0.95);
           g.add(m);
         }
         const ang = (i / 18) * Math.PI * 2 + F.rand(-0.2, 0.2);
-        const dist = F.rand(55, 155);
-        g.position.set(Math.cos(ang) * dist, F.rand(42, 62), Math.sin(ang) * dist);
+        const dist = F.rand(65, 175);
+        g.position.set(Math.cos(ang) * dist, F.rand(46, 68), Math.sin(ang) * dist);
         scene.add(g);
       }
     },
@@ -102,7 +242,12 @@
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
 
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: this.textures.grass,
+        roughness: 0.94,
+        metalness: 0.0
+      });
       const terrain = new THREE.Mesh(geo, mat);
       terrain.receiveShadow = true;
       scene.add(terrain);
@@ -111,19 +256,30 @@
     _buildOcean(scene) {
       const geo = new THREE.PlaneGeometry(900, 900);
       geo.rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshLambertMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
+        map: this.textures.water,
+        roughness: 0.16,
+        metalness: 0.22,
         transparent: true,
-        opacity: 0.88
+        opacity: 0.9
       });
       const ocean = new THREE.Mesh(geo, mat);
       ocean.position.y = -0.35;
+      ocean.receiveShadow = true;
       scene.add(ocean);
       this.ocean = ocean;
     },
 
     _addBox(scene, x, y, z, w, h, d, color, opts = {}) {
-      const mat = new THREE.MeshLambertMaterial({ color });
+      const isStone = color === 0x94a3b8 || color === 0x64748b || color === 0x9ca3af;
+      const isWood = color === 0xb4723d || color === 0xc27b43 || color === 0xb97a56 || color === 0xa46c3e || color === 0xc7894c || color === 0x7c5333;
+      const mat = new THREE.MeshStandardMaterial({
+        color: (isStone || isWood) ? 0xffffff : color,
+        map: isStone ? this.textures.stone : isWood ? this.textures.wood : null,
+        roughness: isStone ? 0.88 : isWood ? 0.82 : 0.6,
+        metalness: isStone ? 0.05 : isWood ? 0.02 : 0.18
+      });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       mesh.position.set(x, y + h / 2, z);
       mesh.castShadow = true;
@@ -248,10 +404,15 @@
     },
 
     _buildNature(scene) {
-      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78492a });
-      const pineMat1 = new THREE.MeshLambertMaterial({ color: 0x15803d });
-      const pineMat2 = new THREE.MeshLambertMaterial({ color: 0x16a34a });
-      const rockMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92, metalness: 0.0 });
+      const pineMat1 = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88, metalness: 0.0 });
+      const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x1b7a42, roughness: 0.86, metalness: 0.0 });
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.textures.stone,
+        roughness: 0.9,
+        metalness: 0.04
+      });
 
       // Place stylized trees across the island, avoiding POIs
       let placed = 0;
@@ -426,6 +587,10 @@
     update(dt, time) {
       if (this.ocean) {
         this.ocean.position.y = -0.35 + Math.sin(time * 1.4) * 0.12;
+        if (this.textures && this.textures.water) {
+          this.textures.water.offset.x = (time * 0.025) % 1;
+          this.textures.water.offset.y = (time * 0.015) % 1;
+        }
       }
       for (const c of this.chests) {
         if (!c.opened) {

@@ -11,7 +11,12 @@
         depthWrite: false
       });
     }
-    return new THREE.MeshLambertMaterial({ color: 0xc28144 });
+    return new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: F.woodTexture || null,
+      roughness: 0.82,
+      metalness: 0.02
+    });
   }
 
   function createPieceMesh(kind, isGhost = false) {
