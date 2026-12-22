@@ -1017,6 +1017,68 @@
 
       leftArm.position.x = -0.34;
       rightArm.position.x = 0.34;
+    } else if (model === 'starry') {
+      // Hilarious pink Starfish parody (pairs with Spongey!)
+      clearGroup(torso);
+      clearGroup(headPivot);
+      const pinkMat = new THREE.MeshStandardMaterial({
+        color: 0xf472b6,
+        emissive: 0x3b0d24,
+        emissiveIntensity: 0.16,
+        roughness: 0.65
+      });
+      const shortsMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.72 });
+      const flowerMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.7 });
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      // Chubby pink belly + tapered cone-head starfish silhouette
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), pinkMat);
+      belly.scale.set(1.06, 0.96, 0.92);
+      belly.position.set(0, -0.02, -0.02);
+      belly.castShadow = true;
+      torso.add(belly);
+
+      const coneHead = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.88, 16), pinkMat);
+      coneHead.position.set(0, 0.62, 0);
+      coneHead.castShadow = true;
+      torso.add(coneHead);
+
+      const coneTip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), pinkMat);
+      coneTip.position.set(0, 1.03, 0);
+      torso.add(coneTip);
+
+      // Lime-green swim trunks with purple flower spots!
+      const trunks = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.34, 0.28, 16), shortsMat);
+      trunks.position.set(0, -0.26, 0);
+      torso.add(trunks);
+      [[-0.22, -0.26, -0.28], [0.22, -0.28, -0.28], [0.0, -0.25, 0.33], [-0.28, -0.28, 0.2]].forEach(([fx, fy, fz]) => {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 8), flowerMat);
+        fl.scale.set(1.0, 0.8, 0.45);
+        fl.position.set(fx, fy, fz);
+        torso.add(fl);
+      });
+
+      // Goofy big white oval eyes + eyebrows + happy smile
+      [-0.085, 0.085].forEach((ex) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ew.scale.set(0.85, 1.25, 0.65);
+        ew.position.set(ex, 0.56, -0.22);
+        torso.add(ew);
+        const ep = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), darkMat);
+        ep.position.set(ex, 0.56, -0.265);
+        torso.add(ep);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.024, 0.03), darkMat);
+        brow.position.set(ex, 0.67, -0.2);
+        brow.rotation.z = ex < 0 ? 0.12 : -0.12;
+        torso.add(brow);
+      });
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 6, 14, Math.PI), darkMat);
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.42, -0.24);
+      torso.add(smile);
+
+      leftArm.position.x = -0.39;
+      rightArm.position.x = 0.39;
     }
 
     function setWeapon(id) {
