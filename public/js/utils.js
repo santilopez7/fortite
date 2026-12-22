@@ -86,7 +86,7 @@ window.FORTITE = window.FORTITE || {};
 
   F.SKINS = [
     { id: 'soldier', name: 'Soldier', icon: '🪖', model: 'soldier', swatch: '#0ea5e9', body: 0x0ea5e9, pants: 0x1e293b, accent: 0xfacc15 },
-    { id: 'banana',  name: 'Banana',  icon: '🍌', model: 'banana',  swatch: '#facc15', body: 0xfde047, pants: 0xca8a04, accent: 0x713f12 },
+    { id: 'banana',  name: 'Banana',  icon: '🍌', model: 'banana',  swatch: '#facc15', body: 0xffc800, pants: 0xca8a04, accent: 0x5c3310 },
     { id: 'girl',    name: 'Sparkle', icon: '👩', model: 'girl',    swatch: '#ec4899', body: 0xec4899, pants: 0x1e293b, accent: 0x22d3ee },
     { id: 'hotdog',  name: 'Hot Dog', icon: '🌭', model: 'hotdog',  swatch: '#f97316', body: 0xb91c1c, pants: 0xd97706, accent: 0xfacc15 },
     { id: 'robot',   name: 'Mecha',   icon: '🤖', model: 'robot',   swatch: '#94a3b8', body: 0x64748b, pants: 0x334155, accent: 0x38bdf8 },

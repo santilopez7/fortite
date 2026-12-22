@@ -327,8 +327,14 @@
       // Iconic Peely-style giant curved Banana!
       clearGroup(torso);
       clearGroup(headPivot);
-      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.48, metalness: 0.04 });
-      const stemMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.85, metalness: 0.05 });
+      const yellowMat = new THREE.MeshStandardMaterial({
+        color: 0xffc800,
+        emissive: 0x3b2800,
+        emissiveIntensity: 0.25,
+        roughness: 0.55,
+        metalness: 0.0
+      });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c3310, roughness: 0.85, metalness: 0.02 });
 
       const bananaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 1.38, 16), yellowMat);
       bananaBody.position.set(0, 0.25, 0);
