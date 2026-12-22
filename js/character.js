@@ -597,21 +597,28 @@
       stache.position.set(0, 0.21, -0.23);
       headPivot.add(stache);
 
-      // Red Santa hat with white brim & pom-pom
-      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.052, 8, 20), whiteFur);
+      // Red Santa hat seated snugly right on the head with white brim & pom-pom
+      // Hide headband so Santa's white brim sits cleanly
+      headPivot.children.forEach((ch) => {
+        if (ch.geometry && ch.geometry.type === 'TorusGeometry') ch.visible = false;
+      });
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.228, 0.058, 10, 22), whiteFur);
       brim.rotation.x = Math.PI / 2;
-      brim.position.set(0, 0.43, 0);
+      brim.position.set(0, 0.39, 0.01);
       headPivot.add(brim);
 
-      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.48, 12), santaRed);
-      hat.position.set(0, 0.63, 0.06);
-      hat.rotation.x = -0.35;
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0, 0.4, 0.01);
+      hatGroup.rotation.x = 0.22; // tilts gently backward over the head
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.235, 0.46, 14), santaRed);
+      hat.position.set(0, 0.21, 0);
       hat.castShadow = true;
-      headPivot.add(hat);
+      hatGroup.add(hat);
 
       const pom = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), whiteFur);
-      pom.position.set(0, 0.8, 0.22);
-      headPivot.add(pom);
+      pom.position.set(0, 0.45, 0);
+      hatGroup.add(pom);
+      headPivot.add(hatGroup);
     } else if (model === 'grouch') {
       // Mischievous fuzzy lime-green holiday Grouch!
       const grinchMat = new THREE.MeshStandardMaterial({ color: 0x52b81f, emissive: 0x163805, emissiveIntensity: 0.2, roughness: 0.9 });
@@ -642,18 +649,20 @@
       smirk.position.set(0.01, 0.2, -0.23);
       headPivot.add(smirk);
 
-      // Red sneaky holiday hat
-      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 18), whiteFur);
+      // Red sneaky holiday hat (attached together in one tilted group so pom sits on tip!)
+      const gHatGroup = new THREE.Group();
+      gHatGroup.position.set(0, 0.43, 0.01);
+      gHatGroup.rotation.x = 0.24;
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.218, 0.05, 8, 18), whiteFur);
       brim.rotation.x = Math.PI / 2;
-      brim.position.set(0, 0.46, 0);
-      headPivot.add(brim);
-      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.42, 10), redHat);
-      hat.position.set(0, 0.65, 0.06);
-      hat.rotation.x = -0.35;
-      headPivot.add(hat);
-      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), whiteFur);
-      pom.position.set(0, 0.82, 0.2);
-      headPivot.add(pom);
+      gHatGroup.add(brim);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 12), redHat);
+      hat.position.set(0, 0.2, 0);
+      gHatGroup.add(hat);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), whiteFur);
+      pom.position.set(0, 0.42, 0);
+      gHatGroup.add(pom);
+      headPivot.add(gHatGroup);
 
       // Fuzzy green collar ruff
       const ruff = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.06, 8, 16), grinchMat);
@@ -827,6 +836,63 @@
       rightArm.scale.set(1.38, 1.12, 1.38);
       leftLeg.scale.set(1.22, 1.0, 1.22);
       rightLeg.scale.set(1.22, 1.0, 1.22);
+    } else if (model === 'shelfelf') {
+      // Classic cheerful Shelf Elf (Elf on the Shelf style parody)!
+      const elfRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.62 });
+      const whiteTrim = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+      const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+      const brownHair = new THREE.MeshStandardMaterial({ color: 0x5c3310, roughness: 0.85 });
+
+      // Red jumpsuit torso with crisp white scalloped collar ruff
+      clearGroup(torso);
+      const suit = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.68, 14), elfRed);
+      suit.scale.set(1.04, 1.0, 0.72);
+      suit.castShadow = true;
+      torso.add(suit);
+
+      // Pointed white elf collar around shoulders
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const point = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.16, 4), whiteTrim);
+        point.rotation.x = Math.PI;
+        point.position.set(Math.cos(ang) * 0.21, 0.27, Math.sin(ang) * 0.17);
+        torso.add(point);
+      }
+
+      // Rosy rosy cheeks + cheerful elf smile
+      [-0.125, 0.125].forEach((cx) => {
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), cheekMat);
+        cheek.scale.set(1, 0.75, 0.45);
+        cheek.position.set(cx, 0.23, -0.2);
+        headPivot.add(cheek);
+      });
+      const elfSmile = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 6, 12, Math.PI), brownHair);
+      elfSmile.rotation.z = Math.PI;
+      elfSmile.position.set(0, 0.19, -0.22);
+      headPivot.add(elfSmile);
+
+      // Hide headset/headband, add neat brown bangs + iconic pointed red elf hat with white trim!
+      headPivot.children.forEach((ch) => {
+        if (ch.geometry && ch.geometry.type === 'TorusGeometry') ch.visible = false;
+      });
+      const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.12), brownHair);
+      bangs.position.set(0, 0.37, -0.17);
+      headPivot.add(bangs);
+
+      const eHatGroup = new THREE.Group();
+      eHatGroup.position.set(0, 0.4, 0.0);
+      eHatGroup.rotation.x = 0.2;
+      const eBrim = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.048, 8, 22), whiteTrim);
+      eBrim.rotation.x = Math.PI / 2;
+      eHatGroup.add(eBrim);
+      const eCone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 14), elfRed);
+      eCone.position.set(0, 0.24, 0);
+      eCone.castShadow = true;
+      eHatGroup.add(eCone);
+      const eTip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), whiteTrim);
+      eTip.position.set(0, 0.49, 0);
+      eHatGroup.add(eTip);
+      headPivot.add(eHatGroup);
     }
 
     function setWeapon(id) {
