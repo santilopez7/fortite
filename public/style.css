@@ -494,6 +494,7 @@ html, body {
 #hotbar {
   display: flex;
   gap: 8px;
+  pointer-events: auto;
 }
 
 .slot {
@@ -510,6 +511,9 @@ html, body {
   gap: 3px;
   transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
   box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
 }
 
 .slot.active {
@@ -574,6 +578,7 @@ html, body {
 .build-keys {
   display: flex;
   gap: 5px;
+  pointer-events: auto;
 }
 
 .build-key {
@@ -587,6 +592,9 @@ html, body {
   align-items: center;
   gap: 4px;
   color: #e2e8f0;
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
 }
 
 .build-key span {

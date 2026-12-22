@@ -1600,6 +1600,30 @@
     document.getElementById('spec-lobby-btn').addEventListener('click', enterLobby);
     document.getElementById('spec-prev-btn').addEventListener('click', () => updateSpectatorTarget(-1));
     document.getElementById('spec-next-btn').addEventListener('click', () => updateSpectatorTarget(1));
+
+    // Make hotbar weapon/heal/pickaxe slots & build buttons clickable and tappable on touchscreens!
+    document.querySelectorAll('#hotbar .slot').forEach((slotEl) => {
+      const idx = parseInt(slotEl.dataset.slot, 10);
+      const handler = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSlot(idx);
+      };
+      slotEl.addEventListener('click', handler);
+      slotEl.addEventListener('touchstart', handler, { passive: false });
+    });
+
+    [['bk-wall', 'wall'], ['bk-ramp', 'ramp'], ['bk-floor', 'floor']].forEach(([id, kind]) => {
+      const bEl = document.getElementById(id);
+      if (!bEl) return;
+      const handler = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleBuild(kind);
+      };
+      bEl.addEventListener('click', handler);
+      bEl.addEventListener('touchstart', handler, { passive: false });
+    });
     document.getElementById('resume-btn').addEventListener('click', () => {
       if (mode === 'paused') {
         mode = 'playing';
