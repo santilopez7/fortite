@@ -895,6 +895,7 @@
     busEnd = { x: Math.cos(ang) * 92, z: Math.sin(ang) * 92 };
     busT = 0;
     busPhase = 'bus';
+    player.inAirDrop = true;
     if (busGroup) busGroup.visible = true;
     if (gliderMesh) gliderMesh.visible = false;
     document.getElementById('bus-prompt').classList.remove('hidden');
@@ -1111,6 +1112,10 @@
 
   function applyDamage(target, amount, attacker, weaponName) {
     if (!target.alive) return { killed: false, shieldHit: false };
+    // Protect players while still on the Battle Bus or gliding down!
+    if (target.isPlayer && target.inAirDrop) {
+      return { killed: false, shieldHit: false };
+    }
     // Friendly-fire protection in Duos mode
     if (attacker && attacker.team && attacker.team !== 'solo' && target.team === attacker.team && attacker !== target) {
       return { killed: false, shieldHit: false };
@@ -1378,9 +1383,11 @@
     if (busPhase === 'glide') {
       if (player.grounded) {
         busPhase = 'none';
+        player.inAirDrop = false;
         if (gliderMesh) gliderMesh.visible = false;
         if (busGroup) busGroup.visible = false;
       } else {
+        player.inAirDrop = true;
         player.vy = Math.max(player.vy, -8.5);
         if (gliderMesh) {
           gliderMesh.visible = true;

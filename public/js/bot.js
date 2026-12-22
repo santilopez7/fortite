@@ -79,11 +79,11 @@
       return;
     }
 
-    // 1. Acquire nearest living enemy within detection radius
+    // 1. Acquire nearest living enemy within detection radius (ignore players still on Battle Bus / gliding!)
     let nearest = null;
     let nearestDist = 46;
     for (const other of allActors) {
-      if (!other.alive || other === bot) continue;
+      if (!other.alive || other === bot || other.inAirDrop) continue;
       const d = F.dist2D(bot.x, bot.z, other.x, other.z);
       if (d < nearestDist) {
         nearestDist = d;
