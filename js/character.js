@@ -893,6 +893,68 @@
       eTip.position.set(0, 0.49, 0);
       eHatGroup.add(eTip);
       headPivot.add(eHatGroup);
+    } else if (model === 'lorddoom') {
+      // Iconic hooded iron-masked villain (Dr. Doom style — Lord Doom)!
+      clearGroup(headPivot);
+      const cloakGreen = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.78 });
+      const ironSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.22, metalness: 0.9 });
+      const goldClasp = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
+      const doomGlow = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+
+      // Riveted iron face mask
+      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.24), ironSteel);
+      mask.position.set(0, 0.28, -0.06);
+      mask.castShadow = true;
+      headPivot.add(mask);
+
+      // Fierce glowing green eye slits
+      [-0.078, 0.078].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.028, 0.04), doomGlow);
+        eye.position.set(ex, 0.32, -0.185);
+        eye.rotation.z = ex < 0 ? -0.16 : 0.16;
+        headPivot.add(eye);
+      });
+
+      // Iron mouth grill bars
+      for (let i = -1; i <= 1; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.09, 0.03), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        bar.position.set(i * 0.055, 0.17, -0.18);
+        headPivot.add(bar);
+      }
+
+      // Deep emerald-green hood wrapping over the iron mask
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.295, 16, 14), cloakGreen);
+      hood.scale.set(1.0, 1.1, 1.05);
+      hood.position.set(0, 0.31, 0.06);
+      hood.castShadow = true;
+      headPivot.add(hood);
+
+      // Green tunic tabard, silver chest armor & twin gold cloak clasps with chain!
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.36), ironSteel);
+      chestPlate.position.set(0, 0.12, -0.04);
+      chestPlate.castShadow = true;
+      torso.add(chestPlate);
+
+      const tabard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 0.08), cloakGreen);
+      tabard.position.set(0, -0.12, -0.22);
+      torso.add(tabard);
+
+      [-0.2, 0.2].forEach((cx) => {
+        const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.04, 14), goldClasp);
+        clasp.rotation.x = Math.PI / 2;
+        clasp.position.set(cx, 0.24, -0.23);
+        torso.add(clasp);
+      });
+      const chain = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.035, 0.035), goldClasp);
+      chain.position.set(0, 0.24, -0.245);
+      torso.add(chain);
+
+      // Flowing royal emerald-green cape
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 0.05), cloakGreen);
+      cape.position.set(0, -0.1, 0.32);
+      cape.rotation.x = 0.16;
+      cape.castShadow = true;
+      torso.add(cape);
     }
 
     function setWeapon(id) {

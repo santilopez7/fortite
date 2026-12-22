@@ -99,7 +99,8 @@ window.FORTITE = window.FORTITE || {};
     { id: 'irontitan', name: 'Iron Titan', icon: '🔴', model: 'irontitan', swatch: '#b91c1c', body: 0xb91c1c, pants: 0x991b1b, accent: 0xf59e0b },
     { id: 'starguard', name: 'Star Guard', icon: '⭐', model: 'starguard', swatch: '#1d4ed8', body: 0x1d4ed8, pants: 0x1e3a8a, accent: 0xdc2626 },
     { id: 'megasmash', name: 'Mega Smash', icon: '💪', model: 'megasmash', swatch: '#16a34a', body: 0x1e9e35, pants: 0x6b21a8, accent: 0x14532d },
-    { id: 'shelfelf',  name: 'Shelf Elf',  icon: '🧝', model: 'shelfelf',  swatch: '#ef4444', body: 0xdc2626, pants: 0xdc2626, accent: 0xf8fafc }
+    { id: 'shelfelf',  name: 'Shelf Elf',  icon: '🧝', model: 'shelfelf',  swatch: '#ef4444', body: 0xdc2626, pants: 0xdc2626, accent: 0xf8fafc },
+    { id: 'lorddoom',  name: 'Lord Doom',  icon: '🎭', model: 'lorddoom',  swatch: '#15803d', body: 0x166534, pants: 0x475569, accent: 0xf59e0b }
   ];
 
   F.WEAPONS = [
