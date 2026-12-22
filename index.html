@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORTITE — 3D Battle Royale</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Damage / low-HP / shield vignette -->
+    <div id="damage-vignette"></div>
+
+    <!-- Storm screen tint when outside safe zone -->
+    <div id="storm-vignette"></div>
+
+    <!-- Sniper scope overlay -->
+    <div id="scope-overlay" class="hidden">
+      <div class="scope-ring">
+        <div class="scope-line-h"></div>
+        <div class="scope-line-v"></div>
+        <div class="scope-dot"></div>
+        <div class="scope-ticks-h"></div>
+      </div>
+    </div>
+
+    <!-- Floating damage numbers container -->
+    <div id="damage-numbers"></div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Kill feed -->
+      <div id="kill-feed"></div>
+
+      <!-- Top Right: Stats + Minimap -->
+      <div id="top-right">
+        <div id="status-badges">
+          <div class="stat-pill storm-pill" id="storm-pill">
+            <span class="stat-label" id="storm-label">STORM</span>
+            <span id="storm-timer" class="stat-value">0:20</span>
+          </div>
+          <div class="stat-pill alive-pill">
+            <span class="stat-label">ALIVE</span>
+            <span id="alive-count" class="stat-value">12</span>
+          </div>
+          <div class="stat-pill elim-pill">
+            <span class="stat-label">ELIMS</span>
+            <span id="elim-count" class="stat-value">0</span>
+          </div>
+        </div>
+        <div id="minimap-wrap">
+          <canvas id="minimap" width="160" height="160"></canvas>
+          <span class="compass-n">N</span>
+        </div>
+      </div>
+
+      <!-- Center: Crosshair & Hit Marker -->
+      <div id="crosshair">
+        <div class="ch-tick ch-top"></div>
+        <div class="ch-tick ch-bottom"></div>
+        <div class="ch-tick ch-left"></div>
+        <div class="ch-tick ch-right"></div>
+        <div class="ch-dot"></div>
+        <div id="hit-marker">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <!-- Center-Bottom: Action Progress Bar (Reload / Heal) -->
+      <div id="action-bar-wrap" class="hidden">
+        <div id="action-label">Reloading...</div>
+        <div class="action-track">
+          <div id="action-fill"></div>
+        </div>
+      </div>
+
+      <!-- Interaction Prompt -->
+      <div id="interact-prompt" class="hidden">
+        <span class="key-badge">E</span>
+        <span id="interact-text">Open Chest</span>
+      </div>
+
+      <!-- Bottom HUD: Health/Shield + Hotbar + Build -->
+      <div id="bottom-hud">
+        <div id="vitals">
+          <div class="bar-row">
+            <div class="bar-icon shield-icon">🛡</div>
+            <div class="bar-track">
+              <div id="shield-fill" class="bar-fill shield-fill" style="width: 50%"></div>
+              <span id="shield-text" class="bar-text">50</span>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-icon hp-icon">✚</div>
+            <div class="bar-track">
+              <div id="hp-fill" class="bar-fill hp-fill" style="width: 100%"></div>
+              <span id="hp-text" class="bar-text">100</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="hotbar">
+          <div class="slot active" data-slot="0">
+            <span class="slot-key">1</span>
+            <span class="slot-name">AR</span>
+            <span class="slot-badge" id="slot-ammo-0">30</span>
+          </div>
+          <div class="slot" data-slot="1">
+            <span class="slot-key">2</span>
+            <span class="slot-name">SHOTGUN</span>
+            <span class="slot-badge" id="slot-ammo-1">8</span>
+          </div>
+          <div class="slot" data-slot="2">
+            <span class="slot-key">3</span>
+            <span class="slot-name">SNIPER</span>
+            <span class="slot-badge" id="slot-ammo-2">5</span>
+          </div>
+          <div class="slot shield-slot" data-slot="3">
+            <span class="slot-key">4</span>
+            <span class="slot-name">SHIELD</span>
+            <span class="slot-badge" id="slot-ammo-3">1</span>
+          </div>
+          <div class="slot med-slot" data-slot="4">
+            <span class="slot-key">5</span>
+            <span class="slot-name">MEDKIT</span>
+            <span class="slot-badge" id="slot-ammo-4">1</span>
+          </div>
+        </div>
+
+        <div id="build-panel">
+          <div class="mat-pill">
+            <span class="mat-icon">🪵</span>
+            <span id="wood-count">120</span>
+          </div>
+          <div class="build-keys">
+            <div class="build-key" id="bk-wall"><span>Q</span>Wall</div>
+            <div class="build-key" id="bk-ramp"><span>C</span>Ramp</div>
+            <div class="build-key" id="bk-floor"><span>X</span>Floor</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtle elimination banner -->
+      <div id="elim-banner" class="hidden"></div>
+    </div>
+
+    <!-- Lobby Overlay (shows live 3D character in the center) -->
+    <div id="title-screen" class="lobby-overlay">
+      <!-- Top bar -->
+      <div class="lobby-topbar">
+        <div class="lobby-brand">
+          <h1 class="game-logo lobby-logo">FORTITE</h1>
+          <span class="title-tag">LOBBY</span>
+        </div>
+        <div class="lobby-hint">Drag center to spin character</div>
+      </div>
+
+      <!-- Left Panel: Locker / Skin Picker -->
+      <div class="lobby-panel lobby-left">
+        <div class="panel-header">LOCKER • SKINS</div>
+        <div id="skin-grid" class="skin-grid"></div>
+        <div class="selected-skin-bar">
+          <span class="selected-skin-label">EQUIPPED</span>
+          <span id="selected-skin-name" class="selected-skin-name">Skyline</span>
+        </div>
+      </div>
+
+      <!-- Center: Open area for live 3D character + Ready countdown -->
+      <div id="lobby-countdown" class="lobby-countdown hidden">
+        <div id="countdown-num" class="countdown-num">3</div>
+        <div id="countdown-label" class="countdown-label">DROPPING IN...</div>
+      </div>
+
+      <!-- Right Panel: Ready Up + Match Size + Controls -->
+      <div class="lobby-panel lobby-right">
+        <div class="panel-header">SOLO BATTLE ROYALE</div>
+
+        <div class="lobby-row">
+          <label for="username-input">USERNAME</label>
+          <input id="username-input" type="text" maxlength="16" placeholder="Player" autocomplete="off" />
+        </div>
+
+        <div class="lobby-row">
+          <label for="room-input">ROOM</label>
+          <input id="room-input" type="text" maxlength="16" value="PUBLIC" placeholder="SQUAD" autocomplete="off" />
+          <button id="join-room-btn" type="button" class="mini-btn">JOIN</button>
+        </div>
+
+        <div id="online-status" class="online-status">SOLO MODE</div>
+        <div id="online-roster" class="online-roster hidden"></div>
+
+        <div class="lobby-row">
+          <label for="bot-count-select">MATCH SIZE</label>
+          <select id="bot-count-select">
+            <option value="7">8 Players (Fast)</option>
+            <option value="11" selected>12 Players (Classic)</option>
+            <option value="15">16 Players (Chaos)</option>
+          </select>
+        </div>
+
+        <div id="ready-status" class="ready-status">NOT READY</div>
+        <button id="play-btn" class="primary-btn ready-btn">READY UP</button>
+
+        <div class="controls-grid lobby-controls">
+          <div><b>WASD</b> Move • <b>Space</b> Jump • <b>Shift</b> Sprint</div>
+          <div><b>LMB</b> Shoot / Build • <b>RMB</b> ADS / Scope</div>
+          <div><b>1-3</b> Guns • <b>4-5</b> Heal • <b>R</b> Reload</div>
+          <div><b>Q</b> Wall • <b>C</b> Ramp • <b>X</b> Floor • <b>E</b> Chest</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="title-card compact">
+        <h2 class="overlay-title">PAUSED</h2>
+        <button id="resume-btn" class="primary-btn">RESUME</button>
+        <button id="restart-pause-btn" class="secondary-btn">NEW MATCH</button>
+        <button id="lobby-pause-btn" class="secondary-btn">BACK TO LOBBY</button>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat Overlay -->
+    <div id="end-screen" class="overlay hidden">
+      <div class="title-card end-card">
+        <div id="end-placement" class="placement-pill">#1</div>
+        <h2 id="end-title" class="end-title victory">VICTORY ROYALE!</h2>
+        <p id="end-subtitle" class="subtitle">You eliminated the island.</p>
+
+        <div class="stats-grid">
+          <div class="end-stat">
+            <span class="end-stat-val" id="stat-elims">0</span>
+            <span class="end-stat-lbl">ELIMINATIONS</span>
+          </div>
+          <div class="end-stat">
+            <span class="end-stat-val" id="stat-damage">0</span>
+            <span class="end-stat-lbl">DAMAGE</span>
+          </div>
+          <div class="end-stat">
+            <span class="end-stat-val" id="stat-builds">0</span>
+            <span class="end-stat-lbl">BUILDS</span>
+          </div>
+          <div class="end-stat">
+            <span class="end-stat-val" id="stat-time">0:00</span>
+            <span class="end-stat-lbl">SURVIVED</span>
+          </div>
+        </div>
+
+        <button id="play-again-btn" class="primary-btn">PLAY AGAIN</button>
+        <button id="lobby-end-btn" class="secondary-btn end-lobby-btn">BACK TO LOBBY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js r147 UMD build (works on file:// and http://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+
+  <!-- Game scripts -->
+  <script src="js/utils.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/building.js"></script>
+  <script src="js/character.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/bot.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

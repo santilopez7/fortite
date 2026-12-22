@@ -1,0 +1,639 @@
+(function (F) {
+  function createGunMesh(kind) {
+    const g = new THREE.Group();
+    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.72 });
+    const polymer = new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.72, metalness: 0.12 });
+    const trim = new THREE.MeshStandardMaterial({
+      color: kind === 'sniper' ? 0x3b82f6 : kind === 'shotgun' ? 0xd97706 : 0x64748b,
+      roughness: 0.42,
+      metalness: 0.5
+    });
+
+    if (kind === 'ar') {
+      // Receiver + stock + grip + barrel + mag + red-dot sight
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.13, 0.5), gunMetal);
+      receiver.position.set(0, 0, -0.2);
+      g.add(receiver);
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.28), polymer);
+      stock.position.set(0, -0.02, 0.16);
+      g.add(stock);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.08), polymer);
+      grip.position.set(0, -0.1, -0.04);
+      grip.rotation.x = 0.28;
+      g.add(grip);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.42, 10), gunMetal);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.025, -0.62);
+      g.add(barrel);
+      const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.26), trim);
+      handguard.position.set(0, 0.015, -0.46);
+      g.add(handguard);
+      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.2, 0.095), polymer);
+      mag.position.set(0, -0.14, -0.24);
+      mag.rotation.x = 0.22;
+      g.add(mag);
+      const optic = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.12), trim);
+      optic.position.set(0, 0.095, -0.18);
+      g.add(optic);
+    } else if (kind === 'shotgun') {
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.48), gunMetal);
+      receiver.position.set(0, 0, -0.18);
+      g.add(receiver);
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, 0.34), trim);
+      stock.position.set(0, -0.03, 0.18);
+      stock.rotation.x = -0.1;
+      g.add(stock);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.56, 12), gunMetal);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.03, -0.6);
+      g.add(barrel);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.44, 10), gunMetal);
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(0, -0.025, -0.54);
+      g.add(tube);
+      const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.22, 10), trim);
+      pump.rotation.x = Math.PI / 2;
+      pump.position.set(0, -0.028, -0.46);
+      g.add(pump);
+    } else if (kind === 'sniper') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, 0.66), polymer);
+      body.position.set(0, 0, -0.2);
+      g.add(body);
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.13, 0.32), polymer);
+      stock.position.set(0, -0.025, 0.2);
+      g.add(stock);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.72, 12), gunMetal);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.03, -0.82);
+      g.add(barrel);
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.38, 12), gunMetal);
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0, 0.12, -0.22);
+      g.add(scope);
+      const lensRing = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.04, 12), trim);
+      lensRing.rotation.x = Math.PI / 2;
+      lensRing.position.set(0, 0.12, -0.4);
+      g.add(lensRing);
+    }
+    return g;
+  }
+
+  F.createCharacterMesh = function (palette) {
+    const root = new THREE.Group();
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: palette.body, roughness: 0.58, metalness: 0.08 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: palette.pants, roughness: 0.78, metalness: 0.04 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b892, roughness: 0.62, metalness: 0.02 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: palette.accent, roughness: 0.42, metalness: 0.22 });
+    const gearMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.28 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141923, roughness: 0.5, metalness: 0.2 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.85, metalness: 0.05 });
+
+    // --- Torso Group (tapered athletic chest + tactical vest + belt) ---
+    const torso = new THREE.Group();
+    torso.position.y = 1.06;
+
+    // Upper chest (wider shoulders, athletic taper)
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.66, 14), bodyMat);
+    chest.scale.set(1.08, 1.0, 0.66);
+    chest.castShadow = true;
+    chest.receiveShadow = true;
+    torso.add(chest);
+
+    // Tactical chest vest overlay
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.27, 0.4, 12), gearMat);
+    vest.scale.set(1.04, 1.0, 0.72);
+    vest.position.y = 0.08;
+    vest.castShadow = true;
+    torso.add(vest);
+
+    // Chest emblem / stripe
+    const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.05), accentMat);
+    chestStripe.position.set(0, 0.14, -0.22);
+    torso.add(chestStripe);
+
+    // Collar
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.1, 12), gearMat);
+    collar.position.y = 0.34;
+    torso.add(collar);
+
+    // Pelvis / Waist + Utility Belt
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.25, 0.11, 14), gearMat);
+    belt.scale.set(1.05, 1.0, 0.72);
+    belt.position.y = -0.32;
+    torso.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.05), accentMat);
+    buckle.position.set(0, -0.32, -0.19);
+    torso.add(buckle);
+
+    // Hip pouches
+    const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.12), gearMat);
+    pouchL.position.set(-0.27, -0.31, 0);
+    torso.add(pouchL);
+    const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.12), gearMat);
+    pouchR.position.set(0.27, -0.31, 0);
+    torso.add(pouchR);
+
+    // Detailed Tactical Backpack + Straps
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.19), gearMat);
+    pack.position.set(0, 0.05, 0.24);
+    pack.castShadow = true;
+    torso.add(pack);
+    const packFlap = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.14, 0.21), accentMat);
+    packFlap.position.set(0, 0.2, 0.25);
+    torso.add(packFlap);
+    const packPocket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.07), bodyMat);
+    packPocket.position.set(0, -0.06, 0.35);
+    torso.add(packPocket);
+
+    root.add(torso);
+
+    // --- Head Group (smooth oval head, facial features, hair & tactical headset) ---
+    const headPivot = new THREE.Group();
+    headPivot.position.y = 1.46;
+
+    // Neck
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.18, 12), skinMat);
+    neck.position.y = 0.02;
+    headPivot.add(neck);
+
+    // Sculpted rounded head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 14), skinMat);
+    head.scale.set(0.92, 1.08, 0.98);
+    head.position.y = 0.27;
+    head.castShadow = true;
+    headPivot.add(head);
+
+    // Ears
+    const earGeo = new THREE.SphereGeometry(0.055, 8, 8);
+    const earL = new THREE.Mesh(earGeo, skinMat);
+    earL.position.set(-0.21, 0.26, 0.01);
+    headPivot.add(earL);
+    const earR = new THREE.Mesh(earGeo, skinMat);
+    earR.position.set(0.21, 0.26, 0.01);
+    headPivot.add(earR);
+
+    // Nose
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.08, 8), skinMat);
+    nose.rotation.x = -Math.PI / 2;
+    nose.position.set(0, 0.25, -0.22);
+    headPivot.add(nose);
+
+    // Eyes (sclera + dark iris)
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    [-0.075, 0.075].forEach((ex) => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), eyeWhiteMat);
+      ew.scale.set(1, 0.85, 0.5);
+      ew.position.set(ex, 0.3, -0.195);
+      headPivot.add(ew);
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), pupilMat);
+      ep.position.set(ex, 0.3, -0.21);
+      headPivot.add(ep);
+      // Eyebrow
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.018, 0.025), hairMat);
+      brow.position.set(ex, 0.345, -0.2);
+      headPivot.add(brow);
+    });
+
+    // Stylized Hair Cap & Back
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.242, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+    hair.scale.set(0.95, 1.02, 1.02);
+    hair.position.set(0, 0.295, 0.025);
+    hair.rotation.x = 0.12;
+    hair.castShadow = true;
+    headPivot.add(hair);
+
+    // Tactical Headband / Visor Strip
+    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.026, 8, 20), accentMat);
+    headband.rotation.x = Math.PI / 2 - 0.1;
+    headband.position.set(0, 0.37, 0);
+    headPivot.add(headband);
+
+    // Sleek Tactical Headset Ear Cups
+    const cupGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.05, 12);
+    cupGeo.rotateZ(Math.PI / 2);
+    const cupL = new THREE.Mesh(cupGeo, gearMat);
+    cupL.position.set(-0.225, 0.27, 0.01);
+    headPivot.add(cupL);
+    const cupR = new THREE.Mesh(cupGeo, gearMat);
+    cupR.position.set(0.225, 0.27, 0.01);
+    headPivot.add(cupR);
+
+    root.add(headPivot);
+
+    // --- Athletic Legs (thigh, knee pad, tapered calf, tactical boot) ---
+    function buildLeg(side) {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.155, 0.72, 0);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.092, 0.36, 12), pantsMat);
+      thigh.position.y = -0.17;
+      thigh.castShadow = true;
+      leg.add(thigh);
+
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), gearMat);
+      knee.scale.set(0.95, 0.9, 1.15);
+      knee.position.set(0, -0.35, -0.025);
+      leg.add(knee);
+
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.07, 0.3, 12), pantsMat);
+      calf.position.y = -0.49;
+      calf.castShadow = true;
+      leg.add(calf);
+
+      // Tactical Boot
+      const bootAnkle = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.084, 0.14, 12), bootMat);
+      bootAnkle.position.y = -0.64;
+      bootAnkle.castShadow = true;
+      leg.add(bootAnkle);
+
+      const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.1, 0.28), bootMat);
+      bootFoot.position.set(0, -0.68, -0.055);
+      bootFoot.castShadow = true;
+      leg.add(bootFoot);
+
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.035, 0.29), accentMat);
+      sole.position.set(0, -0.715, -0.055);
+      leg.add(sole);
+
+      return leg;
+    }
+
+    const leftLeg = buildLeg(-1);
+    const rightLeg = buildLeg(1);
+    root.add(leftLeg);
+    root.add(rightLeg);
+
+    // --- Athletic Arms (shoulder pad, bicep, forearm, gloved hand) ---
+    function buildArm(side) {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.39, 1.32, 0);
+
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), bodyMat);
+      shoulder.castShadow = true;
+      arm.add(shoulder);
+
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), gearMat);
+      pad.position.set(side * 0.02, 0.02, 0);
+      pad.rotation.z = -side * 0.35;
+      arm.add(pad);
+
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.074, 0.3, 12), bodyMat);
+      upper.position.y = -0.15;
+      upper.castShadow = true;
+      arm.add(upper);
+
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), bodyMat);
+      elbow.position.y = -0.3;
+      arm.add(elbow);
+
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.058, 0.28, 12), skinMat);
+      forearm.position.y = -0.43;
+      forearm.castShadow = true;
+      arm.add(forearm);
+
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), gearMat);
+      glove.scale.set(0.95, 1.1, 1.0);
+      glove.position.y = -0.58;
+      arm.add(glove);
+
+      return arm;
+    }
+
+    const leftArm = buildArm(-1);
+    const rightArm = buildArm(1);
+
+    // Weapon holder attached to right gloved hand
+    const gunSlot = new THREE.Group();
+    gunSlot.position.set(0, -0.54, -0.12);
+    gunSlot.rotation.x = Math.PI / 2;
+    const gunModels = {
+      ar: createGunMesh('ar'),
+      shotgun: createGunMesh('shotgun'),
+      sniper: createGunMesh('sniper')
+    };
+    Object.values(gunModels).forEach((m) => gunSlot.add(m));
+    rightArm.add(gunSlot);
+
+    root.add(leftArm);
+    root.add(rightArm);
+
+    // --- Custom Unique Character Costume Overrides ---
+    const model = palette.model || 'soldier';
+    const clearGroup = (g) => { while (g.children.length > 0) g.remove(g.children[0]); };
+
+    if (model === 'banana') {
+      // Iconic Peely-style giant curved Banana!
+      clearGroup(torso);
+      clearGroup(headPivot);
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.48, metalness: 0.04 });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.85, metalness: 0.05 });
+
+      const bananaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 1.38, 16), yellowMat);
+      bananaBody.position.set(0, 0.25, 0);
+      bananaBody.scale.set(1.0, 1.0, 0.92);
+      bananaBody.castShadow = true;
+      torso.add(bananaBody);
+
+      const bananaTop = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), yellowMat);
+      bananaTop.scale.set(1, 1.45, 0.92);
+      bananaTop.position.set(0, 0.9, 0.02);
+      bananaTop.rotation.x = 0.22;
+      bananaTop.castShadow = true;
+      torso.add(bananaTop);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.24, 8), stemMat);
+      stem.position.set(0, 1.24, 0.14);
+      stem.rotation.x = 0.45;
+      torso.add(stem);
+
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), stemMat);
+      tip.scale.set(1.2, 0.45, 1.0);
+      tip.position.set(0, -0.45, 0);
+      torso.add(tip);
+
+      // Goofy happy banana face right on the upper body
+      [-0.1, 0.1].forEach((ex) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ew.position.set(ex, 0.62, -0.25);
+        torso.add(ew);
+        const ep = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        ep.position.set(ex, 0.62, -0.285);
+        torso.add(ep);
+      });
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 12, Math.PI), stemMat);
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.5, -0.27);
+      torso.add(smile);
+
+      // Slight yellow peel tint on arms & legs
+      leftArm.position.x = -0.35;
+      rightArm.position.x = 0.35;
+    } else if (model === 'hotdog') {
+      // Giant hilarious Hot Dog costume with toasted bun & mustard zig-zag!
+      clearGroup(torso);
+      clearGroup(headPivot);
+      const sausageMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.08 });
+      const bunMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.78, metalness: 0.02 });
+      const mustardMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.05 });
+
+      const sausage = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 1.32, 16), sausageMat);
+      sausage.position.set(0, 0.28, 0);
+      sausage.castShadow = true;
+      torso.add(sausage);
+      const sTop = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), sausageMat);
+      sTop.position.set(0, 0.94, 0);
+      torso.add(sTop);
+      const sBot = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), sausageMat);
+      sBot.position.set(0, -0.38, 0);
+      torso.add(sBot);
+
+      // Left & right toasted bun halves cradling the sausage
+      [-0.2, 0.2].forEach((bx) => {
+        const bun = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.12, 14), bunMat);
+        bun.scale.set(0.9, 1.0, 1.25);
+        bun.position.set(bx, 0.22, 0.05);
+        bun.castShadow = true;
+        torso.add(bun);
+      });
+
+      // Mustard squiggle down the front
+      for (let i = 0; i < 6; i++) {
+        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.06), mustardMat);
+        sq.position.set(i % 2 === 0 ? -0.04 : 0.04, 0.42 - i * 0.13, -0.27);
+        sq.rotation.z = i % 2 === 0 ? 0.45 : -0.45;
+        torso.add(sq);
+      }
+
+      // Cute eyes on top of the hot dog
+      [-0.09, 0.09].forEach((ex) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ew.position.set(ex, 0.72, -0.25);
+        torso.add(ew);
+        const ep = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        ep.position.set(ex, 0.72, -0.285);
+        torso.add(ep);
+      });
+    } else if (model === 'girl') {
+      // Stylish Girl character with flowing ponytail & pleated accent skirt!
+      const ponyMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 });
+      const ponytail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.48, 10), ponyMat);
+      ponytail.position.set(0, 0.2, 0.27);
+      ponytail.rotation.x = 0.48;
+      headPivot.add(ponytail);
+      const hairTie = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.02, 8, 12), accentMat);
+      hairTie.position.set(0, 0.37, 0.2);
+      headPivot.add(hairTie);
+
+      // Re-tint hair slightly warmer brown
+      headPivot.children.forEach((ch) => {
+        if (ch.material === hairMat) ch.material = ponyMat;
+      });
+
+      // Pleated skirt around waist
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.28, 14), bodyMat);
+      skirt.position.set(0, -0.34, 0);
+      skirt.castShadow = true;
+      torso.add(skirt);
+
+      // Slightly slimmer shoulders for feminine athletic silhouette
+      leftArm.position.x = -0.35;
+      rightArm.position.x = 0.35;
+      chest.scale.set(0.95, 0.98, 0.64);
+    } else if (model === 'robot') {
+      // Futuristic Mecha Robot with glowing cyan visor & antennas!
+      clearGroup(headPivot);
+      const steel = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.28, metalness: 0.85 });
+      const visorGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      const rHead = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.42), steel);
+      rHead.position.y = 0.28;
+      rHead.castShadow = true;
+      headPivot.add(rHead);
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.05), visorGlow);
+      visor.position.set(0, 0.3, -0.21);
+      headPivot.add(visor);
+
+      [-0.17, 0.17].forEach((ax) => {
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.26, 8), steel);
+        ant.position.set(ax, 0.56, 0);
+        headPivot.add(ant);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), visorGlow);
+        bulb.position.set(ax, 0.7, 0);
+        headPivot.add(bulb);
+      });
+
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14), visorGlow);
+      core.rotation.x = Math.PI / 2;
+      core.position.set(0, 0.12, -0.24);
+      torso.add(core);
+    } else if (model === 'ninja') {
+      // Stealth Ninja with hood, face mask, glowing eyes & flowing crimson scarf!
+      clearGroup(headPivot);
+      const ninjaDark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.75, metalness: 0.15 });
+      const redGlow = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const scarfMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
+
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.245, 16, 14), ninjaDark);
+      hood.scale.set(0.95, 1.08, 1.0);
+      hood.position.y = 0.28;
+      hood.castShadow = true;
+      headPivot.add(hood);
+
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.032, 8, 20), scarfMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.36;
+      headPivot.add(band);
+
+      [-0.08, 0.08].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.03), redGlow);
+        eye.position.set(ex, 0.29, -0.23);
+        eye.rotation.z = ex < 0 ? -0.18 : 0.18;
+        headPivot.add(eye);
+      });
+
+      // Flowing scarf tails behind back
+      [-0.08, 0.08].forEach((sx, i) => {
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.03), scarfMat);
+        tail.position.set(sx, 0.05, 0.36);
+        tail.rotation.x = 0.38;
+        tail.rotation.z = i === 0 ? -0.15 : 0.15;
+        torso.add(tail);
+      });
+    } else if (model === 'shark') {
+      // Playful Shark onesie with dorsal fin & jagged white teeth around the hood!
+      const sharkBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.275, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), sharkBlue);
+      hood.position.set(0, 0.32, 0.02);
+      hood.rotation.x = -0.35;
+      hood.castShadow = true;
+      headPivot.add(hood);
+
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 6), sharkBlue);
+      fin.scale.set(0.35, 1.0, 1.2);
+      fin.position.set(0, 0.62, 0.04);
+      fin.rotation.x = -0.35;
+      headPivot.add(fin);
+
+      // Jagged white shark teeth lining top edge of hood
+      for (let i = -2; i <= 2; i++) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.075, 4), whiteMat);
+        tooth.rotation.x = Math.PI;
+        tooth.position.set(i * 0.068, 0.42, -0.2);
+        headPivot.add(tooth);
+      }
+
+      // White shark belly patch
+      const belly = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.06), whiteMat);
+      belly.position.set(0, -0.02, -0.2);
+      torso.add(belly);
+    } else if (model === 'knight') {
+      // Royal Medieval Knight with gleaming helmet, gold plume & royal cape!
+      clearGroup(headPivot);
+      const armor = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.88 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.8 });
+      const capeMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 });
+
+      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 0.48, 12), armor);
+      helm.position.y = 0.28;
+      helm.castShadow = true;
+      headPivot.add(helm);
+
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.08), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+      slit.position.set(0, 0.3, -0.22);
+      headPivot.add(slit);
+
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.44), gold);
+      crest.position.set(0, 0.6, 0.02);
+      headPivot.add(crest);
+
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.05), capeMat);
+      cape.position.set(0, -0.05, 0.33);
+      cape.rotation.x = 0.14;
+      cape.castShadow = true;
+      torso.add(cape);
+    }
+
+    function setWeapon(id) {
+      Object.keys(gunModels).forEach((k) => {
+        gunModels[k].visible = (k === id);
+      });
+    }
+    setWeapon('ar');
+
+    return {
+      root,
+      torso,
+      headPivot,
+      leftLeg,
+      rightLeg,
+      leftArm,
+      rightArm,
+      gunSlot,
+      setWeapon,
+      bodyMat,
+      origColor: palette.body,
+      flashTimer: 0,
+      walkPhase: 0
+    };
+  };
+
+  F.animateCharacter = function (charMesh, speed, grounded, dt, aimPitch = 0, firing = false) {
+    if (charMesh.flashTimer > 0) {
+      charMesh.flashTimer -= dt;
+      charMesh.bodyMat.color.setHex(charMesh.flashTimer > 0 ? 0xffffff : charMesh.origColor);
+    }
+
+    if (speed > 0.6 && grounded) {
+      charMesh.walkPhase += dt * Math.min(speed * 1.45, 14);
+      const swing = Math.sin(charMesh.walkPhase) * 0.62;
+      charMesh.leftLeg.rotation.x = swing;
+      charMesh.rightLeg.rotation.x = -swing;
+      charMesh.leftArm.rotation.x = -swing * 0.6;
+    } else if (!grounded) {
+      charMesh.leftLeg.rotation.x = 0.35;
+      charMesh.rightLeg.rotation.x = -0.25;
+      charMesh.leftArm.rotation.x = -0.4;
+    } else {
+      charMesh.leftLeg.rotation.x *= 0.8;
+      charMesh.rightLeg.rotation.x *= 0.8;
+      charMesh.leftArm.rotation.x *= 0.8;
+    }
+
+    // Hold gun arm up aimed toward pitch
+    charMesh.rightArm.rotation.x = Math.PI / 2 - 0.12 + aimPitch * 0.85 - (firing ? 0.18 : 0);
+    charMesh.headPivot.rotation.x = aimPitch * 0.5;
+  };
+
+  F.animateVictoryDance = function (charMesh, time) {
+    // Upbeat rhythmic Fortnite-style victory celebration dance
+    const beat = time * 8.5;
+    const bounce = Math.abs(Math.sin(beat));
+    const sway = Math.sin(beat * 0.5);
+
+    // Hide gun briefly so arms wave freely in celebration
+    if (charMesh.gunSlot) charMesh.gunSlot.visible = false;
+
+    charMesh.torso.position.y = 1.06 + bounce * 0.16;
+    charMesh.torso.rotation.z = sway * 0.18;
+    charMesh.headPivot.position.y = 1.46 + bounce * 0.16;
+    charMesh.headPivot.rotation.x = -0.15 + Math.sin(beat) * 0.12;
+    charMesh.headPivot.rotation.y = sway * 0.25;
+
+    // Alternating high arm pumps / floss-style groove
+    charMesh.leftArm.rotation.x = -2.4 + Math.sin(beat) * 0.75;
+    charMesh.leftArm.rotation.z = -0.55 - Math.abs(sway) * 0.45;
+    charMesh.rightArm.rotation.x = -2.4 - Math.sin(beat) * 0.75;
+    charMesh.rightArm.rotation.z = 0.55 + Math.abs(sway) * 0.45;
+
+    // Happy shuffle & kick steps
+    charMesh.leftLeg.rotation.x = Math.sin(beat) * 0.55;
+    charMesh.rightLeg.rotation.x = -Math.sin(beat) * 0.55;
+    charMesh.leftLeg.rotation.z = Math.max(0, sway) * 0.22;
+    charMesh.rightLeg.rotation.z = Math.min(0, sway) * 0.22;
+  };
+})(window.FORTITE);

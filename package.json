@@ -1,0 +1,12 @@
+{
+  "name": "fortite-multiplayer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FORTITE 3D Battle Royale on Cloudflare Workers + Durable Objects",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy"
+  }
+}

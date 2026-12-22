@@ -1,0 +1,223 @@
+(function (F) {
+  F.createBot = function (scene, index, spawnX, spawnZ) {
+    const skin = F.SKINS[F.randInt(0, F.SKINS.length - 1)];
+    const name = F.BOT_NAMES[index % F.BOT_NAMES.length];
+    const charMesh = F.createCharacterMesh({
+      model: skin.model,
+      body: skin.body,
+      pants: skin.pants,
+      accent: skin.accent
+    });
+    const y = F.getTerrainHeight(spawnX, spawnZ);
+    charMesh.root.position.set(spawnX, y, spawnZ);
+    scene.add(charMesh.root);
+
+    return {
+      isBot: true,
+      name,
+      alive: true,
+      x: spawnX,
+      y,
+      z: spawnZ,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: F.rand(0, Math.PI * 2),
+      pitch: 0,
+      grounded: true,
+      hp: 75,
+      maxHp: 75,
+      shield: 0,
+      maxShield: 100,
+      wood: 60,
+      shields: 1,
+      medkits: 1,
+      weaponIdx: 0,
+      fireTimer: F.rand(0.2, 0.8),
+      burstTimer: 0,
+      strafeDir: Math.random() < 0.5 ? -1 : 1,
+      strafeTimer: F.rand(1.2, 2.8),
+      buildCooldown: 0,
+      healTimer: 0,
+      state: 'roam',
+      target: null,
+      goalX: F.rand(-48, 48),
+      goalZ: F.rand(-48, 48),
+      goalTimer: F.rand(3, 8),
+      firingAnim: 0,
+      charMesh
+    };
+  };
+
+  F.updateBot = function (bot, dt, allActors, fireCallback, moveAndCollide) {
+    if (!bot.alive) return;
+
+    bot.fireTimer = Math.max(0, bot.fireTimer - dt);
+    bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);
+    bot.firingAnim = Math.max(0, bot.firingAnim - dt);
+    bot.goalTimer -= dt;
+    bot.strafeTimer -= dt;
+
+    if (bot.strafeTimer <= 0) {
+      bot.strafeDir = -bot.strafeDir;
+      bot.strafeTimer = F.rand(1.1, 2.5);
+    }
+
+    // If low HP/shield and has heal, briefly pause to heal when safe
+    if (bot.healTimer > 0) {
+      bot.healTimer -= dt;
+      if (bot.healTimer <= 0) {
+        if (bot.hp < 65 && bot.medkits > 0) {
+          bot.hp = Math.min(bot.maxHp, bot.hp + 50);
+          bot.medkits--;
+        } else if (bot.shield < 50 && bot.shields > 0) {
+          bot.shield = Math.min(bot.maxShield, bot.shield + 50);
+          bot.shields--;
+        }
+      }
+      F.animateCharacter(bot.charMesh, 0, bot.grounded, dt, 0, false);
+      return;
+    }
+
+    // 1. Acquire nearest living enemy within detection radius
+    let nearest = null;
+    let nearestDist = 46;
+    for (const other of allActors) {
+      if (!other.alive || other === bot) continue;
+      const d = F.dist2D(bot.x, bot.z, other.x, other.z);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearest = other;
+      }
+    }
+    bot.target = nearest;
+
+    let moveX = 0;
+    let moveZ = 0;
+    let speed = 5.2;
+
+    // Roam toward center/POIs, safe zone, or nearby chest
+    if (F.storm && Math.hypot(bot.x - F.storm.targetX, bot.z - F.storm.targetZ) > F.storm.targetRadius * 0.82) {
+      bot.goalX = F.storm.targetX + F.rand(-6, 6);
+      bot.goalZ = F.storm.targetZ + F.rand(-6, 6);
+      const dx = bot.goalX - bot.x;
+      const dz = bot.goalZ - bot.z;
+      const desiredYaw = Math.atan2(-dx, -dz);
+      bot.yaw += F.angleDiff(bot.yaw, desiredYaw) * Math.min(1, dt * 5);
+      moveX = -Math.sin(bot.yaw);
+      moveZ = -Math.cos(bot.yaw);
+      speed = 6.4;
+    } else if (bot.target) {
+      const dx = bot.target.x - bot.x;
+      const dz = bot.target.z - bot.z;
+      const dy = (bot.target.y + 1.2) - (bot.y + 1.4);
+      const dist = Math.hypot(dx, dz);
+
+      const desiredYaw = Math.atan2(-dx, -dz);
+      bot.yaw += F.angleDiff(bot.yaw, desiredYaw) * Math.min(1, dt * 2.8);
+      bot.pitch = F.clamp(Math.atan2(dy, Math.max(1, dist)), -0.5, 0.5);
+
+      // Pick weapon by distance
+      const wantWeapon = dist < 13 ? 1 : dist > 48 ? 2 : 0;
+      if (bot.weaponIdx !== wantWeapon) {
+        bot.weaponIdx = wantWeapon;
+        bot.charMesh.setWeapon(F.WEAPONS[wantWeapon].id);
+      }
+
+      // Defensive build if hurt and not on cooldown (occasional)
+      if (bot.hp < 35 && bot.wood >= F.BUILD_COST && bot.buildCooldown <= 0 && dist < 30 && Math.random() < 0.08) {
+        const pl = F.building.computePlacement('wall', bot.x, bot.y, bot.z, bot.yaw);
+        if (F.building.place('wall', pl.x, pl.y, pl.z, pl.rotY, bot.name)) {
+          bot.wood -= F.BUILD_COST;
+          bot.buildCooldown = 14.0;
+          if (bot.medkits > 0 && Math.random() < 0.3) {
+            bot.healTimer = 2.0;
+          }
+        }
+      }
+
+      // Strafe and maintain ideal combat range
+      const fwdX = -Math.sin(bot.yaw);
+      const fwdZ = -Math.cos(bot.yaw);
+      const rightX = Math.cos(bot.yaw);
+      const rightZ = -Math.sin(bot.yaw);
+
+      const idealMin = bot.weaponIdx === 1 ? 6 : 16;
+      const idealMax = bot.weaponIdx === 1 ? 14 : 34;
+
+      if (dist > idealMax) { moveX += fwdX; moveZ += fwdZ; }
+      else if (dist < idealMin) { moveX -= fwdX * 0.7; moveZ -= fwdZ * 0.7; }
+
+      moveX += rightX * bot.strafeDir * 0.85;
+      moveZ += rightZ * bot.strafeDir * 0.85;
+      speed = 5.8;
+
+      // Jump occasionally during fights
+      if (bot.grounded && Math.random() < dt * 0.35) {
+        bot.vy = 10.5;
+        bot.grounded = false;
+      }
+
+      // Shoot if roughly facing target (forgiving aim & slower fire rate)
+      const aimErr = Math.abs(F.angleDiff(bot.yaw, desiredYaw));
+      if (aimErr < 0.28 && bot.fireTimer <= 0 && dist < F.WEAPONS[bot.weaponIdx].range) {
+        const w = F.WEAPONS[bot.weaponIdx];
+        const origin = new THREE.Vector3(bot.x, bot.y + 1.45, bot.z);
+        const targetPos = new THREE.Vector3(
+          bot.target.x + F.rand(-1.85, 1.85),
+          bot.target.y + F.rand(0.45, 2.15),
+          bot.target.z + F.rand(-1.85, 1.85)
+        );
+        const dir = targetPos.sub(origin).normalize();
+        fireCallback(bot, origin, dir, w);
+        bot.fireTimer = w.fireRate * F.rand(2.8, 4.8);
+        bot.firingAnim = 0.14;
+      }
+    } else {
+      // Roam toward center/POIs or nearby chest
+      const chest = F.map.findNearbyChest(bot.x, bot.y, bot.z, 20);
+      if (chest) {
+        bot.goalX = chest.x;
+        bot.goalZ = chest.z;
+        if (F.dist2D(bot.x, bot.z, chest.x, chest.z) < 3.0) {
+          const loot = F.map.openChest(chest);
+          if (loot) {
+            bot.wood += loot.wood;
+            bot.shields += loot.shields;
+            bot.medkits += loot.medkits;
+          }
+        }
+      } else if (bot.goalTimer <= 0 || F.dist2D(bot.x, bot.z, bot.goalX, bot.goalZ) < 6) {
+        const ang = F.rand(0, Math.PI * 2);
+        const r = F.rand(8, 56);
+        bot.goalX = Math.cos(ang) * r;
+        bot.goalZ = Math.sin(ang) * r;
+        bot.goalTimer = F.rand(4, 9);
+      }
+
+      const dx = bot.goalX - bot.x;
+      const dz = bot.goalZ - bot.z;
+      const desiredYaw = Math.atan2(-dx, -dz);
+      bot.yaw += F.angleDiff(bot.yaw, desiredYaw) * Math.min(1, dt * 4);
+      moveX = -Math.sin(bot.yaw);
+      moveZ = -Math.cos(bot.yaw);
+      speed = 5.4;
+      bot.pitch *= 0.9;
+    }
+
+    const len = Math.hypot(moveX, moveZ);
+    if (len > 0.01) {
+      bot.vx = (moveX / len) * speed;
+      bot.vz = (moveZ / len) * speed;
+    } else {
+      bot.vx = 0;
+      bot.vz = 0;
+    }
+
+    moveAndCollide(bot, dt);
+
+    bot.charMesh.root.position.set(bot.x, bot.y, bot.z);
+    bot.charMesh.root.rotation.y = bot.yaw;
+    F.animateCharacter(bot.charMesh, Math.hypot(bot.vx, bot.vz), bot.grounded, dt, bot.pitch, bot.firingAnim > 0);
+  };
+})(window.FORTITE);
