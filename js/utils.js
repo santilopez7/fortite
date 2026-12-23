@@ -105,7 +105,8 @@ window.FORTITE = window.FORTITE || {};
     { id: 'starry',    name: 'Starry',     icon: '⭐', model: 'starry',    swatch: '#f472b6', body: 0xf472b6, pants: 0x84cc16, accent: 0x9333ea },
     { id: 'boxy',      name: 'Boxy',       icon: '📦', model: 'boxy',      swatch: '#b08968', body: 0x16a34a, pants: 0x2f4b8a, accent: 0xb08968 },
     { id: 'cr7',       name: 'Ronaldo #7', icon: '🐐', model: 'cr7',       swatch: '#dc2626', body: 0xb91c1c, pants: 0x166534, accent: 0xfacc15 },
-    { id: 'leo10',     name: 'Messi #10',  icon: '⚽', model: 'leo10',     swatch: '#38bdf8', body: 0x38bdf8, pants: 0x0f172a, accent: 0xf8fafc }
+    { id: 'leo10',     name: 'Messi #10',  icon: '⚽', model: 'leo10',     swatch: '#38bdf8', body: 0x38bdf8, pants: 0x0f172a, accent: 0xf8fafc },
+    { id: 'trump',     name: 'Trump',      icon: '🇺🇸', model: 'trump',     swatch: '#1e3a8a', body: 0x1e3a8a, pants: 0x1e293b, accent: 0xdc2626 }
   ];
 
   F.UMBRELLAS = [

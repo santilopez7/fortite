@@ -1339,6 +1339,53 @@
         cleat.position.set(0, -0.695, -0.055);
         leg.add(cleat);
       });
+    } else if (model === 'trump') {
+      // Stylized caricature suit skin: navy suit, white shirt, long red tie, golden-blonde swept hair!
+      const suitNavy = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65, metalness: 0.08 });
+      const whiteShirt = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const redTie = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const blondeHair = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.75 });
+      const goldPin = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.85 });
+
+      clearGroup(torso);
+      const jacket = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.68, 0.36), suitNavy);
+      jacket.position.set(0, 0.02, 0);
+      jacket.castShadow = true;
+      torso.add(jacket);
+
+      // White shirt V-front & signature long red tie
+      const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.46, 0.04), whiteShirt);
+      shirtFront.position.set(0, 0.12, -0.175);
+      torso.add(shirtFront);
+
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.64, 0.045), redTie);
+      tie.position.set(0, -0.02, -0.195);
+      torso.add(tie);
+
+      const tieTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.09, 4), redTie);
+      tieTip.rotation.x = Math.PI;
+      tieTip.rotation.y = Math.PI / 4;
+      tieTip.position.set(0, -0.37, -0.195);
+      torso.add(tieTip);
+
+      // Gold lapel pin
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.04, 0.03), goldPin);
+      pin.position.set(0.16, 0.19, -0.19);
+      torso.add(pin);
+
+      // Hide tactical headset & style signature swept golden-blonde hair
+      headPivot.children.forEach((ch) => {
+        if (ch.material === hairMat) ch.material = blondeHair;
+        if (ch.geometry && (ch.geometry.type === 'TorusGeometry' || ch.geometry.type === 'CylinderGeometry')) {
+          if (ch.position.y > 0.2) ch.visible = false;
+        }
+      });
+
+      const sweep = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.44), blondeHair);
+      sweep.position.set(0.02, 0.49, -0.04);
+      sweep.rotation.z = -0.12;
+      sweep.rotation.x = -0.1;
+      headPivot.add(sweep);
     }
 
     function setWeapon(id) {
