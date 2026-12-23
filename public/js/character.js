@@ -1268,6 +1268,77 @@
         toeCap.position.set(0, -0.695, -0.185);
         leg.add(toeCap);
       });
+    } else if (model === 'cr7' || model === 'leo10') {
+      // Iconic Soccer GOAT skins: Ronaldo (#7) and Messi (#10)!
+      const isCR7 = model === 'cr7';
+      const jerseyCanvas = document.createElement('canvas');
+      jerseyCanvas.width = 256;
+      jerseyCanvas.height = 256;
+      const jctx = jerseyCanvas.getContext('2d');
+      if (isCR7) {
+        jctx.fillStyle = '#b91c1c';
+        jctx.fillRect(0, 0, 256, 256);
+        jctx.fillStyle = '#166534';
+        jctx.fillRect(0, 200, 256, 56);
+        jctx.fillStyle = '#facc15';
+      } else {
+        for (let i = 0; i < 6; i++) {
+          jctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#f8fafc';
+          jctx.fillRect(i * (256 / 6), 0, 256 / 6 + 1, 256);
+        }
+        jctx.fillStyle = '#0f172a';
+      }
+      jctx.font = '900 130px Segoe UI, sans-serif';
+      jctx.textAlign = 'center';
+      jctx.textBaseline = 'middle';
+      jctx.fillText(isCR7 ? '7' : '10', 128, 132);
+      const jerseyTex = new THREE.CanvasTexture(jerseyCanvas);
+      jerseyTex.encoding = THREE.sRGBEncoding;
+
+      // Replace tactical vest & backpack with clean athletic soccer jersey!
+      clearGroup(torso);
+      const jMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.62, metalness: 0.05 });
+      const jersey = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.64, 0.34), jMat);
+      jersey.position.set(0, 0.04, 0);
+      jersey.castShadow = true;
+      torso.add(jersey);
+
+      const shortsMat = new THREE.MeshStandardMaterial({ color: isCR7 ? 0x166534 : 0x0f172a, roughness: 0.72 });
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.35), shortsMat);
+      shorts.position.set(0, -0.34, 0);
+      torso.add(shorts);
+
+      // Hide tactical headset for sleek soccer athlete look
+      headPivot.children.forEach((ch) => {
+        if (ch.geometry && (ch.geometry.type === 'TorusGeometry' || ch.geometry.type === 'CylinderGeometry')) {
+          if (ch.position.y > 0.2) ch.visible = false;
+        }
+      });
+
+      if (isCR7) {
+        // Sharp swept-up styled hair crest
+        const hairCrest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.28), hairMat);
+        hairCrest.position.set(0, 0.51, -0.02);
+        hairCrest.rotation.x = -0.2;
+        headPivot.add(hairCrest);
+      } else {
+        // Neat trimmed beard for Leo #10
+        const beard = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.11, 0.16), hairMat);
+        beard.position.set(0, 0.14, -0.14);
+        headPivot.add(beard);
+      }
+
+      // Tall soccer socks & colorful cleats
+      const sockMat = new THREE.MeshStandardMaterial({ color: isCR7 ? 0xb91c1c : 0xf8fafc, roughness: 0.7 });
+      const cleatMat = new THREE.MeshStandardMaterial({ color: isCR7 ? 0xfacc15 : 0xf59e0b, roughness: 0.35, metalness: 0.45 });
+      [leftLeg, rightLeg].forEach((leg) => {
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.076, 0.26, 12), sockMat);
+        sock.position.y = -0.5;
+        leg.add(sock);
+        const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.29), cleatMat);
+        cleat.position.set(0, -0.695, -0.055);
+        leg.add(cleat);
+      });
     }
 
     function setWeapon(id) {
