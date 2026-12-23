@@ -475,6 +475,7 @@
     bots = [];
     if (lobbyGroup) lobbyGroup.visible = true;
     syncLobbySquad();
+    F.audio.updateEngine(false);
     if (stormWall) stormWall.visible = false;
     if (busGroup) busGroup.visible = false;
     if (gliderMesh) gliderMesh.visible = false;
@@ -763,6 +764,40 @@
       });
     });
   }
+
+  function resolveCarCollision(car, isPlayer = false) {
+    const r = 1.65;
+    let hit = false;
+
+    // Collide with static buildings, ruins, containers, trees & rocks
+    for (const c of F.map.colliders) {
+      if (car.y > c.maxY - 0.3 || car.y + 1.8 < c.minY) continue;
+      if (car.x + r > c.minX && car.x - r < c.maxX &&
+          car.z + r > c.minZ && car.z - r < c.maxZ) {
+        const overlapL = (car.x + r) - c.minX;
+        const overlapR = c.maxX - (car.x - r);
+        const overlapF = (car.z + r) - c.minZ;
+        const overlapB = c.maxZ - (car.z - r);
+        const m = Math.min(overlapL, overlapR, overlapF, overlapB);
+        if (m === overlapL) car.x -= overlapL;
+        else if (m === overlapR) car.x += overlapR;
+        else if (m === overlapF) car.z -= overlapF;
+        else car.z += overlapB;
+        hit = true;
+      }
+    }
+
+    // Collide with player-built wooden walls
+    const beforeX = car.x, beforeZ = car.z;
+    F.building.resolveWallCollision(car, r);
+    if (Math.hypot(car.x - beforeX, car.z - beforeZ) > 0.01) hit = true;
+
+    if (hit && Math.abs(car.speed) > 1.5) {
+      if (isPlayer) F.audio.crash(Math.abs(car.speed) / 24);
+      car.speed = -car.speed * 0.25;
+    }
+  }
+  F.resolveCarCollision = resolveCarCollision;
 
   function findNearbyCar(x, z, maxDist = 4.6) {
     let best = null, bestD = maxDist;
@@ -1755,6 +1790,7 @@
       }
       activeCar.x -= Math.sin(activeCar.yaw) * activeCar.speed * dt;
       activeCar.z -= Math.cos(activeCar.yaw) * activeCar.speed * dt;
+      resolveCarCollision(activeCar, true);
       const maxR = F.ISLAND_RADIUS * 0.86;
       const cr = Math.hypot(activeCar.x, activeCar.z);
       if (cr > maxR) {
@@ -1766,6 +1802,7 @@
       activeCar.mesh.position.set(activeCar.x, activeCar.y, activeCar.z);
       activeCar.mesh.rotation.y = activeCar.yaw;
       for (const w of activeCar.wheels) w.rotation.x -= activeCar.speed * dt * 1.4;
+      F.audio.updateEngine(true, activeCar.speed / 21, !!keys['ShiftLeft']);
 
       player.x = activeCar.x;
       player.y = activeCar.y + 0.6;
@@ -1788,7 +1825,9 @@
       return;
     }
 
-    // Movement input (WASD + Arrow Keys + Mobile Joystick)
+    if (!activeCar) F.audio.updateEngine(false);
+
+    // 2. Movement input (WASD + Arrow Keys + Mobile Joystick)
     let ix = touchMove.x;
     let iz = touchMove.z;
     if (keys['KeyW'] || keys['ArrowUp']) iz += 1;
@@ -1974,6 +2013,7 @@
           player.charMesh.root.visible = !firstPerson;
           activeCar.driver = null;
           activeCar = null;
+          F.audio.updateEngine(false);
           return;
         }
         const chest = F.map.findNearbyChest(player.x, player.y, player.z, 3.8);

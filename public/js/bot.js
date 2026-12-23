@@ -116,6 +116,7 @@
         car.speed = F.lerp(car.speed, 13.5, Math.min(1, dt * 2.5));
         car.x -= Math.sin(car.yaw) * car.speed * dt;
         car.z -= Math.cos(car.yaw) * car.speed * dt;
+        if (F.resolveCarCollision) F.resolveCarCollision(car, false);
         const maxR = F.ISLAND_RADIUS * 0.86;
         const cr = Math.hypot(car.x, car.z);
         if (cr > maxR) {
