@@ -1421,6 +1421,30 @@
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.065), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
         blade.position.y = 0.3;
         hatAnchor.add(blade);
+      } else if (hatId === 'poop') {
+        // Hilarious stacked swirl Poop Hat with cute cartoon eyes & smile!
+        const pMat = new THREE.MeshStandardMaterial({ color: 0x6b3f1d, roughness: 0.65, metalness: 0.05 });
+        const tier1 = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.085, 10, 20), pMat);
+        tier1.rotation.x = Math.PI / 2;
+        tier1.position.y = 0.05;
+        hatAnchor.add(tier1);
+        const tier2 = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.075, 10, 18), pMat);
+        tier2.rotation.x = Math.PI / 2;
+        tier2.position.y = 0.16;
+        hatAnchor.add(tier2);
+        const tier3 = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.16, 12), pMat);
+        tier3.position.set(0.015, 0.29, 0);
+        tier3.rotation.z = -0.25;
+        hatAnchor.add(tier3);
+        // Cute cartoon eyes on the poop hat
+        [-0.065, 0.065].forEach((ex) => {
+          const ew = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          ew.position.set(ex, 0.13, -0.19);
+          hatAnchor.add(ew);
+          const ep = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          ep.position.set(ex, 0.13, -0.22);
+          hatAnchor.add(ep);
+        });
       }
 
       if (tallSkins.includes(model)) torso.add(hatAnchor);

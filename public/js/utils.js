@@ -127,7 +127,8 @@ window.FORTITE = window.FORTITE || {};
     { id: 'halo',     name: 'Halo',      icon: '😇', swatch: '#fde047' },
     { id: 'party',    name: 'Party Hat', icon: '🥳', swatch: '#ec4899' },
     { id: 'horns',    name: 'Horns',     icon: '😈', swatch: '#991b1b' },
-    { id: 'propeller',name: 'Propeller', icon: '🧢', swatch: '#38bdf8' }
+    { id: 'propeller',name: 'Propeller', icon: '🧢', swatch: '#38bdf8' },
+    { id: 'poop',     name: 'Poop Hat',  icon: '💩', swatch: '#78350f' }
   ];
 
   F.WEAPONS = [
