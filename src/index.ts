@@ -302,12 +302,6 @@ export default {
       });
     }
 
-    if (url.pathname === "/players" || url.pathname === "/players/") {
-      if (env.ASSETS) {
-        return env.ASSETS.fetch(new Request(new URL("/players.html", url.origin), request));
-      }
-    }
-
     if (url.pathname === "/ws") {
       const rawRoom = (url.searchParams.get("room") || "PUBLIC").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 16);
       const roomName = rawRoom || "PUBLIC";
