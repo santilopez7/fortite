@@ -25,6 +25,9 @@
   // Lobby state (dedicated blue Fortnite-style studio scene!)
   let lobbyScene = null;
   let selectedSkin = F.SKINS[0];
+  let selectedUmbrella = F.UMBRELLAS[0];
+  let activeLobbyTab = 'play';
+  let lobbyUmbrellaMesh = null;
   let lobbyGroup = null;
   let lobbyChar = null;
   let lobbyOthers = new Map(); // id -> { group, charMesh, skin, name, tagEl }
@@ -95,6 +98,8 @@
 
     initLobbyStage();
     buildSkinPicker();
+    buildUmbrellaPicker();
+    initLobbyTabs();
     initUsernameInput();
     initTeamSelect();
     initCameraToggle();
@@ -214,6 +219,69 @@
     lobbyChar.root.rotation.y = lobbySpinYaw;
     lobbyChar.setWeapon('ar');
     lobbyGroup.add(lobbyChar.root);
+    rebuildLobbyUmbrella();
+  }
+
+  function rebuildLobbyUmbrella() {
+    if (!lobbyGroup) return;
+    if (lobbyUmbrellaMesh && lobbyUmbrellaMesh.parent) {
+      lobbyGroup.remove(lobbyUmbrellaMesh);
+    }
+    lobbyUmbrellaMesh = createParachuteMesh(selectedUmbrella.colorA, selectedUmbrella.colorB);
+    lobbyUmbrellaMesh.scale.setScalar(0.68);
+    lobbyUmbrellaMesh.position.set(0, 1.05, 0);
+    lobbyUmbrellaMesh.visible = (activeLobbyTab === 'umbrellas');
+    lobbyGroup.add(lobbyUmbrellaMesh);
+  }
+
+  function rebuildPlayerGlider() {
+    if (gliderMesh && gliderMesh.parent) scene.remove(gliderMesh);
+    gliderMesh = createParachuteMesh(selectedUmbrella.colorA, selectedUmbrella.colorB);
+    gliderMesh.visible = false;
+    scene.add(gliderMesh);
+  }
+
+  function buildUmbrellaPicker() {
+    const grid = document.getElementById('umbrella-grid');
+    const nameEl = document.getElementById('selected-umbrella-name');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    F.UMBRELLAS.forEach((umb) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skin-card' + (umb.id === selectedUmbrella.id ? ' selected' : '');
+      btn.innerHTML = `<span class="skin-swatch" style="background:linear-gradient(135deg,${umb.colorA} 50%,${umb.colorB} 50%);display:inline-flex;align-items:center;justify-content:center;font-size:13px">${umb.icon || ''}</span><span>${umb.name}</span>`;
+      btn.addEventListener('click', () => {
+        selectedUmbrella = umb;
+        if (nameEl) nameEl.textContent = umb.name;
+        grid.querySelectorAll('.skin-card').forEach((c) => c.classList.remove('selected'));
+        btn.classList.add('selected');
+        rebuildLobbyUmbrella();
+        rebuildPlayerGlider();
+        F.audio.unlock();
+        F.audio.hit(false, true);
+      });
+      grid.appendChild(btn);
+    });
+    if (nameEl) nameEl.textContent = selectedUmbrella.name;
+  }
+
+  function initLobbyTabs() {
+    const tabs = document.querySelectorAll('.lobby-tab');
+    const skinsPanel = document.getElementById('tab-panel-skins');
+    const umbPanel = document.getElementById('tab-panel-umbrellas');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeLobbyTab = tab.dataset.tab || 'play';
+        tabs.forEach((t) => t.classList.toggle('active', t === tab));
+        if (skinsPanel) skinsPanel.classList.toggle('hidden', activeLobbyTab !== 'skins');
+        if (umbPanel) umbPanel.classList.toggle('hidden', activeLobbyTab !== 'umbrellas');
+        if (lobbyUmbrellaMesh) lobbyUmbrellaMesh.visible = (activeLobbyTab === 'umbrellas');
+        F.audio.unlock();
+        F.audio.hit(false, false);
+      });
+    });
   }
 
   function syncLobbySquad() {
@@ -624,7 +692,7 @@
     scene.add(busGroup);
 
     // Real curved striped parachute canopy with suspension cords for the player!
-    gliderMesh = createParachuteMesh('#ef4444', '#f8fafc');
+    gliderMesh = createParachuteMesh(selectedUmbrella.colorA, selectedUmbrella.colorB);
     gliderMesh.visible = false;
     scene.add(gliderMesh);
   }

@@ -105,6 +105,17 @@ window.FORTITE = window.FORTITE || {};
     { id: 'starry',    name: 'Starry',     icon: '⭐', model: 'starry',    swatch: '#f472b6', body: 0xf472b6, pants: 0x84cc16, accent: 0x9333ea }
   ];
 
+  F.UMBRELLAS = [
+    { id: 'crimson', name: 'Crimson',    icon: '🔴', colorA: '#ef4444', colorB: '#f8fafc' },
+    { id: 'royal',   name: 'Royal Blue', icon: '🔵', colorA: '#2563eb', colorB: '#e0f2fe' },
+    { id: 'gold',    name: 'Victory Gold', icon: '👑', colorA: '#f59e0b', colorB: '#fef3c7' },
+    { id: 'emerald', name: 'Emerald',    icon: '🟢', colorA: '#10b981', colorB: '#d1fae5' },
+    { id: 'galaxy',  name: 'Galaxy',     icon: '🟣', colorA: '#7c3aed', colorB: '#f472b6' },
+    { id: 'candy',   name: 'Candy Cane', icon: '🍬', colorA: '#ec4899', colorB: '#ffffff' },
+    { id: 'stealth', name: 'Stealth',    icon: '⚫', colorA: '#1e293b', colorB: '#38bdf8' },
+    { id: 'sunset',  name: 'Sunset',     icon: '🟠', colorA: '#f97316', colorB: '#fde047' }
+  ];
+
   F.WEAPONS = [
     {
       id: 'ar',

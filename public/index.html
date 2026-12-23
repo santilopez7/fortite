@@ -201,22 +201,37 @@
 
     <!-- Lobby Overlay (shows live 3D character in the center) -->
     <div id="title-screen" class="lobby-overlay">
-      <!-- Top bar -->
+      <!-- Top bar with Fortnite-style navigation tabs -->
       <div class="lobby-topbar">
         <div class="lobby-brand">
           <h1 class="game-logo lobby-logo">FORTITE</h1>
           <span class="title-tag">LOBBY</span>
         </div>
-        <div class="lobby-hint">Drag center to spin character</div>
+        <nav class="lobby-tabs" aria-label="Lobby sections">
+          <button type="button" class="lobby-tab active" data-tab="play">PLAY</button>
+          <button type="button" class="lobby-tab" data-tab="skins">SKINS</button>
+          <button type="button" class="lobby-tab" data-tab="umbrellas">UMBRELLAS</button>
+        </nav>
+        <div class="lobby-hint">Drag center to spin</div>
       </div>
 
-      <!-- Left Panel: Locker / Skin Picker -->
-      <div class="lobby-panel lobby-left">
+      <!-- Left Panel: Skins Locker (shown only on SKINS tab) -->
+      <div id="tab-panel-skins" class="lobby-panel lobby-left hidden">
         <div class="panel-header">LOCKER • SKINS</div>
         <div id="skin-grid" class="skin-grid"></div>
         <div class="selected-skin-bar">
           <span class="selected-skin-label">EQUIPPED</span>
-          <span id="selected-skin-name" class="selected-skin-name">Skyline</span>
+          <span id="selected-skin-name" class="selected-skin-name">Soldier</span>
+        </div>
+      </div>
+
+      <!-- Left Panel: Umbrella / Parachute Picker (shown only on UMBRELLAS tab) -->
+      <div id="tab-panel-umbrellas" class="lobby-panel lobby-left hidden">
+        <div class="panel-header">LOCKER • UMBRELLAS</div>
+        <div id="umbrella-grid" class="skin-grid"></div>
+        <div class="selected-skin-bar">
+          <span class="selected-skin-label">EQUIPPED</span>
+          <span id="selected-umbrella-name" class="selected-skin-name">Crimson</span>
         </div>
       </div>
 

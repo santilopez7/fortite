@@ -50,6 +50,11 @@
       airPhase: 'bus', // 'bus' | 'glide' | 'none'
       drivingCar: null,
       carCooldown: F.rand(3, 10),
+      lastX: spawnX,
+      lastZ: spawnZ,
+      stuckTimer: 0,
+      unstickTimer: 0,
+      unstickTurn: 1,
       charMesh
     };
   };
@@ -192,19 +197,58 @@
 
     let moveX = 0;
     let moveZ = 0;
-    let speed = 5.2;
+    let speed = 5.4;
 
-    // Roam toward center/POIs, safe zone, or nearby chest
-    if (F.storm && Math.hypot(bot.x - F.storm.targetX, bot.z - F.storm.targetZ) > F.storm.targetRadius * 0.82) {
-      bot.goalX = F.storm.targetX + F.rand(-6, 6);
-      bot.goalZ = F.storm.targetZ + F.rand(-6, 6);
+    // Track if bot is stuck against a building/wall/rock and steer cleanly around it!
+    if (Math.hypot(bot.x - bot.lastX, bot.z - bot.lastZ) < dt * 0.85) {
+      bot.stuckTimer += dt;
+    } else {
+      bot.stuckTimer = Math.max(0, bot.stuckTimer - dt * 2);
+    }
+    bot.lastX = bot.x;
+    bot.lastZ = bot.z;
+
+    if (bot.stuckTimer > 0.65) {
+      bot.stuckTimer = 0;
+      bot.unstickTimer = F.rand(0.9, 1.5);
+      bot.unstickTurn = Math.random() < 0.5 ? 1 : -1;
+      if (bot.grounded) {
+        bot.vy = 10.8;
+        bot.grounded = false;
+      }
+    }
+
+    // Priority 1: If outside or close to the storm edge, sprint straight into the safe zone!
+    const inDangerStorm = F.storm && (
+      Math.hypot(bot.x - F.storm.x, bot.z - F.storm.z) > F.storm.radius * 0.86 ||
+      Math.hypot(bot.x - F.storm.targetX, bot.z - F.storm.targetZ) > Math.max(6, F.storm.targetRadius * 0.88)
+    );
+
+    if (bot.unstickTimer > 0) {
+      bot.unstickTimer -= dt;
+      // Steer sideways & slightly around the obstacle + hop if stuck
+      bot.yaw += bot.unstickTurn * dt * 2.6;
+      moveX = -Math.sin(bot.yaw);
+      moveZ = -Math.cos(bot.yaw);
+      speed = 6.2;
+      if (bot.grounded && Math.random() < dt * 1.4) {
+        bot.vy = 10.6;
+        bot.grounded = false;
+      }
+    } else if (inDangerStorm) {
+      // Sprint directly into safe zone center & use medkit if hurt!
+      if (bot.hp < 55 && bot.medkits > 0 && bot.healTimer <= 0) {
+        bot.healTimer = 1.6;
+      }
+      bot.goalX = F.storm.targetX + F.rand(-4, 4);
+      bot.goalZ = F.storm.targetZ + F.rand(-4, 4);
       const dx = bot.goalX - bot.x;
       const dz = bot.goalZ - bot.z;
       const desiredYaw = Math.atan2(-dx, -dz);
-      bot.yaw += F.angleDiff(bot.yaw, desiredYaw) * Math.min(1, dt * 5);
+      bot.yaw += F.angleDiff(bot.yaw, desiredYaw) * Math.min(1, dt * 6);
       moveX = -Math.sin(bot.yaw);
       moveZ = -Math.cos(bot.yaw);
-      speed = 6.4;
+      speed = 7.4;
     } else if (bot.target) {
       const dx = bot.target.x - bot.x;
       const dz = bot.target.z - bot.z;
