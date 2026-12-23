@@ -46,9 +46,13 @@
   let busGroup = null;
   let busPhase = 'none'; // 'none' | 'bus' | 'glide'
   let busT = 0;
-  let busStart = { x: -95, z: -40 };
-  let busEnd = { x: 95, z: 40 };
+  let busStart = { x: -135, z: -55 };
+  let busEnd = { x: 135, z: 55 };
   let gliderMesh = null;
+
+  // Driveable cars on the island
+  let cars = [];
+  let activeCar = null;
 
   // Emotes, Teams, Pickaxe & Touch state
   let activeEmote = null; // null | 'dance' | 'floss' | 'wave' | 'spin'
@@ -59,12 +63,12 @@
   let touchMove = { x: 0, z: 0 };
   let firstPerson = false;
 
-  // Shrinking Storm Circle state
+  // Shrinking Storm Circle state (scaled for bigger island!)
   const STORM_PHASES = [
-    { wait: 20, shrink: 24, radius: 58, dps: 2 },
-    { wait: 16, shrink: 20, radius: 32, dps: 4 },
-    { wait: 14, shrink: 18, radius: 12, dps: 7 },
-    { wait: 10, shrink: 15, radius: 0,  dps: 11 }
+    { wait: 22, shrink: 28, radius: 92, dps: 2 },
+    { wait: 18, shrink: 24, radius: 50, dps: 4 },
+    { wait: 15, shrink: 20, radius: 18, dps: 7 },
+    { wait: 10, shrink: 16, radius: 0,  dps: 11 }
   ];
   let stormWall = null;
   let stormTickTimer = 0;
@@ -97,6 +101,7 @@
     initOnlineLobby();
     initStormWall();
     initBattleBus();
+    initCars();
     initEmoteMenu();
     initTouchControls();
 
@@ -325,11 +330,11 @@
   }
 
   function resetStorm(customX, customZ) {
-    const cx = typeof customX === 'number' ? customX : F.rand(-24, 24);
-    const cz = typeof customZ === 'number' ? customZ : F.rand(-24, 24);
+    const cx = typeof customX === 'number' ? customX : F.rand(-38, 38);
+    const cz = typeof customZ === 'number' ? customZ : F.rand(-38, 38);
     F.storm = {
-      x: 0, z: 0, radius: 98,
-      startX: 0, startZ: 0, startRadius: 98,
+      x: 0, z: 0, radius: 150,
+      startX: 0, startZ: 0, startRadius: 150,
       targetX: cx, targetZ: cz, targetRadius: STORM_PHASES[0].radius,
       phase: 0,
       shrinking: false,
@@ -340,7 +345,7 @@
     if (stormWall) {
       stormWall.visible = true;
       stormWall.position.set(0, 32, 0);
-      stormWall.scale.set(98, 1, 98);
+      stormWall.scale.set(150, 1, 150);
     }
   }
 
@@ -555,20 +560,59 @@
     const win = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.9, 6.2), glass);
     win.position.y = 0.55;
     busGroup.add(win);
-    // Hot-air balloon above bus
-    const balloon = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 12), busBlue);
-    balloon.position.y = 5.4;
-    balloon.scale.set(1, 1.18, 1);
-    busGroup.add(balloon);
-    const bStripe = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.18, 8, 22), busGold);
-    bStripe.rotation.x = Math.PI / 2;
-    bStripe.position.y = 5.4;
-    busGroup.add(bStripe);
-    const cordL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), busGold);
-    cordL.position.set(-0.9, 2.7, 0);
+    // Giant smiling Santa Claus hot-air balloon on top of the Battle Bus!
+    const santaSkin = new THREE.MeshStandardMaterial({ color: 0xf1c2a0, roughness: 0.65 });
+    const santaRed = new THREE.MeshStandardMaterial({ color: 0xcc1818, roughness: 0.55 });
+    const whiteFur = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+    const santaHead = new THREE.Mesh(new THREE.SphereGeometry(2.85, 20, 16), santaSkin);
+    santaHead.position.y = 5.65;
+    busGroup.add(santaHead);
+
+    // Big fluffy white beard & mustache
+    const beard = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), whiteFur);
+    beard.scale.set(1.02, 0.92, 0.85);
+    beard.position.set(0, 4.15, 0.95);
+    busGroup.add(beard);
+
+    const stache = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.65, 0.9), whiteFur);
+    stache.position.set(0, 5.15, 2.55);
+    busGroup.add(stache);
+
+    // Cute rosy nose & twinkling eyes
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf87171, roughness: 0.5 }));
+    nose.position.set(0, 5.7, 2.75);
+    busGroup.add(nose);
+
+    [-0.95, 0.95].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), darkMat);
+      eye.position.set(ex, 6.25, 2.52);
+      busGroup.add(eye);
+    });
+
+    // Big red Santa hat with white fur brim & pom-pom!
+    const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.62, 10, 24), whiteFur);
+    hatBrim.rotation.x = Math.PI / 2;
+    hatBrim.position.set(0, 7.15, 0);
+    busGroup.add(hatBrim);
+
+    const santaHatGroup = new THREE.Group();
+    santaHatGroup.position.set(0, 7.25, 0);
+    santaHatGroup.rotation.x = -0.25;
+    const hatCone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.2, 18), santaRed);
+    hatCone.position.set(0, 1.9, 0);
+    santaHatGroup.add(hatCone);
+    const hatPom = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), whiteFur);
+    hatPom.position.set(0, 4.05, 0);
+    santaHatGroup.add(hatPom);
+    busGroup.add(santaHatGroup);
+
+    const cordL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 6), busGold);
+    cordL.position.set(-1.1, 2.7, 0);
     busGroup.add(cordL);
-    const cordR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), busGold);
-    cordR.position.set(0.9, 2.7, 0);
+    const cordR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 6), busGold);
+    cordR.position.set(1.1, 2.7, 0);
     busGroup.add(cordR);
     busGroup.visible = false;
     scene.add(busGroup);
@@ -589,6 +633,111 @@
     gliderMesh.add(bar);
     gliderMesh.visible = false;
     scene.add(gliderMesh);
+  }
+
+  function createCarMesh(color) {
+    const cg = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.45 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.75 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.7 });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 4.4), paint);
+    chassis.position.y = 0.78;
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    cg.add(chassis);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 2.15), paint);
+    cabin.position.set(0, 1.48, 0.18);
+    cabin.castShadow = true;
+    cg.add(cabin);
+
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.52, 2.2), glass);
+    windshield.position.set(0, 1.46, 0.18);
+    cg.add(windshield);
+
+    [-0.72, 0.72].forEach((lx) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), lightMat);
+      hl.position.set(lx, 0.86, -2.21);
+      cg.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), tailMat);
+      tl.position.set(lx, 0.86, 2.21);
+      cg.add(tl);
+    });
+
+    const wheels = [];
+    const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.34, 14);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10);
+    rimGeo.rotateZ(Math.PI / 2);
+    [[-1.12, -1.35], [1.12, -1.35], [-1.12, 1.35], [1.12, 1.35]].forEach(([wx, wz]) => {
+      const wg = new THREE.Group();
+      wg.position.set(wx, 0.45, wz);
+      wg.add(new THREE.Mesh(wheelGeo, tireMat));
+      wg.add(new THREE.Mesh(rimGeo, rimMat));
+      cg.add(wg);
+      wheels.push(wg);
+    });
+    return { group: cg, wheels };
+  }
+
+  function initCars() {
+    for (const c of cars) {
+      if (c.mesh && c.mesh.parent) scene.remove(c.mesh);
+    }
+    cars = [];
+    activeCar = null;
+    const spots = [
+      { x: 14, z: 12, color: 0xdc2626 },
+      { x: -26, z: -18, color: 0x2563eb },
+      { x: 46, z: -18, color: 0xeab308 },
+      { x: -48, z: 24, color: 0x16a34a },
+      { x: 24, z: 68, color: 0xf97316 },
+      { x: -18, z: -72, color: 0x9333ea },
+      { x: 84, z: 42, color: 0x06b6d4 },
+      { x: -86, z: -48, color: 0xec4899 }
+    ];
+    spots.forEach((s) => {
+      const built = createCarMesh(s.color);
+      const y = F.getTerrainHeight(s.x, s.z);
+      built.group.position.set(s.x, y, s.z);
+      built.group.rotation.y = F.rand(0, Math.PI * 2);
+      scene.add(built.group);
+      cars.push({
+        x: s.x,
+        y,
+        z: s.z,
+        yaw: built.group.rotation.y,
+        speed: 0,
+        mesh: built.group,
+        wheels: built.wheels
+      });
+    });
+  }
+
+  function findNearbyCar(x, z, maxDist = 4.6) {
+    let best = null, bestD = maxDist;
+    for (const c of cars) {
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best;
+  }
+
+  function createBotGlider() {
+    const gg = new THREE.Group();
+    const wing = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.1, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.4 })
+    );
+    wing.position.y = 2.5;
+    gg.add(wing);
+    gg.visible = false;
+    scene.add(gg);
+    return gg;
   }
 
   function initEmoteMenu() {
@@ -1006,12 +1155,14 @@
     clearLobbyTags();
     resetStorm(opts.stormX, opts.stormZ);
 
-    // Clean old characters
+    // Clean old characters & reset cars
     if (player && player.charMesh.root.parent) scene.remove(player.charMesh.root);
     for (const b of bots) {
       if (b.charMesh.root.parent) scene.remove(b.charMesh.root);
+      if (b.gliderMesh && b.gliderMesh.parent) scene.remove(b.gliderMesh);
     }
     clearRemotePlayers();
+    initCars();
 
     F.building.clear();
     F.map.resetChests();
@@ -1021,8 +1172,11 @@
     bots = [];
     for (let i = 0; i < botCount; i++) {
       const ang = (i / Math.max(1, botCount)) * Math.PI * 2 + F.rand(-0.2, 0.2);
-      const rad = F.rand(36, 76);
-      bots.push(F.createBot(scene, i, Math.cos(ang) * rad, Math.sin(ang) * rad));
+      const rad = F.rand(36, 95);
+      const bot = F.createBot(scene, i, Math.cos(ang) * rad, Math.sin(ang) * rad);
+      bot.gliderMesh = createBotGlider();
+      bot.charMesh.root.visible = false; // starts on the Battle Bus!
+      bots.push(bot);
     }
     allActors = [player, ...bots];
 
@@ -1045,12 +1199,13 @@
     emoteMenuOpen = false;
     document.getElementById('emote-menu').classList.add('hidden');
     document.getElementById('spectator-bar').classList.add('hidden');
-    // Launch on the Battle Bus across the island!
+    // Launch on the Battle Bus across the bigger island!
     const ang = F.rand(0, Math.PI * 2);
-    busStart = { x: Math.cos(ang) * -92, z: Math.sin(ang) * -92 };
-    busEnd = { x: Math.cos(ang) * 92, z: Math.sin(ang) * 92 };
+    busStart = { x: Math.cos(ang) * -135, z: Math.sin(ang) * -135 };
+    busEnd = { x: Math.cos(ang) * 135, z: Math.sin(ang) * 135 };
     busT = 0;
     busPhase = 'bus';
+    activeCar = null;
     player.inAirDrop = true;
     if (busGroup) busGroup.visible = true;
     if (gliderMesh) gliderMesh.visible = false;
@@ -1474,24 +1629,107 @@
     shootAnimTimer = Math.max(0, shootAnimTimer - dt);
     pickSwingTimer = Math.max(0, pickSwingTimer - dt);
 
-    // 1. Riding the Battle Bus
+    // 1. Riding the Battle Bus (bots ride along and drop randomly!)
     if (busPhase === 'bus') {
-      busT += dt * 0.085;
+      busT += dt * 0.075;
       const bx = F.lerp(busStart.x, busEnd.x, busT);
       const bz = F.lerp(busStart.z, busEnd.z, busT);
       const busYaw = Math.atan2(busEnd.x - busStart.x, busEnd.z - busStart.z);
       player.x = bx;
-      player.y = 58;
+      player.y = 62;
       player.z = bz;
       if (busGroup) {
-        busGroup.position.set(bx, 58, bz);
+        busGroup.position.set(bx, 62, bz);
         busGroup.rotation.y = busYaw;
+      }
+      // Drop any bot whose random jump time has arrived!
+      for (const b of bots) {
+        if (b.alive && b.airPhase === 'bus' && busT >= b.busJumpT) {
+          b.airPhase = 'glide';
+          b.x = bx + F.rand(-2.5, 2.5);
+          b.y = 58;
+          b.z = bz + F.rand(-2.5, 2.5);
+          b.yaw = F.rand(0, Math.PI * 2);
+          b.charMesh.root.visible = true;
+          b.charMesh.root.position.set(b.x, b.y, b.z);
+        }
       }
       camera.fov = 68;
       camera.updateProjectionMatrix();
-      camera.position.set(bx - Math.sin(busYaw) * 20, 66, bz - Math.cos(busYaw) * 20);
-      camera.lookAt(bx, 58, bz);
+      camera.position.set(bx - Math.sin(busYaw) * 24, 71, bz - Math.cos(busYaw) * 24);
+      camera.lookAt(bx, 64, bz);
       if (busT >= 0.98) jumpFromBus();
+      F.ui.renderMinimap(player, F.storm);
+      return;
+    }
+
+    // 1b. Keep Battle Bus flying briefly to drop any remaining bots after player jumps
+    if (busT < 1.0 && busGroup && busGroup.visible) {
+      busT += dt * 0.075;
+      const bx = F.lerp(busStart.x, busEnd.x, busT);
+      const bz = F.lerp(busStart.z, busEnd.z, busT);
+      const busYaw = Math.atan2(busEnd.x - busStart.x, busEnd.z - busStart.z);
+      busGroup.position.set(bx, 62, bz);
+      busGroup.rotation.y = busYaw;
+      for (const b of bots) {
+        if (b.alive && b.airPhase === 'bus' && busT >= b.busJumpT) {
+          b.airPhase = 'glide';
+          b.x = bx + F.rand(-2.5, 2.5);
+          b.y = 58;
+          b.z = bz + F.rand(-2.5, 2.5);
+          b.yaw = F.rand(0, Math.PI * 2);
+          b.charMesh.root.visible = true;
+          b.charMesh.root.position.set(b.x, b.y, b.z);
+        }
+      }
+      if (busT >= 1.0) busGroup.visible = false;
+    }
+
+    // 1c. Driving a Car!
+    if (activeCar) {
+      const accel = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const steer = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+      const maxSpd = keys['ShiftLeft'] ? 30 : 21;
+      if (accel !== 0) {
+        activeCar.speed = F.clamp(activeCar.speed + accel * 24 * dt, -10, maxSpd);
+      } else {
+        activeCar.speed *= Math.pow(0.18, dt);
+      }
+      if (Math.abs(activeCar.speed) > 0.5) {
+        const dirSign = activeCar.speed >= 0 ? 1 : -1;
+        activeCar.yaw += steer * 2.1 * dt * dirSign;
+      }
+      activeCar.x -= Math.sin(activeCar.yaw) * activeCar.speed * dt;
+      activeCar.z -= Math.cos(activeCar.yaw) * activeCar.speed * dt;
+      const maxR = F.ISLAND_RADIUS * 0.86;
+      const cr = Math.hypot(activeCar.x, activeCar.z);
+      if (cr > maxR) {
+        activeCar.x = (activeCar.x / cr) * maxR;
+        activeCar.z = (activeCar.z / cr) * maxR;
+        activeCar.speed = 0;
+      }
+      activeCar.y = F.getTerrainHeight(activeCar.x, activeCar.z);
+      activeCar.mesh.position.set(activeCar.x, activeCar.y, activeCar.z);
+      activeCar.mesh.rotation.y = activeCar.yaw;
+      for (const w of activeCar.wheels) w.rotation.x -= activeCar.speed * dt * 1.4;
+
+      player.x = activeCar.x;
+      player.y = activeCar.y + 0.6;
+      player.z = activeCar.z;
+      player.yaw = activeCar.yaw;
+      player.charMesh.root.visible = false;
+
+      const camBackX = Math.sin(activeCar.yaw) * 10.5;
+      const camBackZ = Math.cos(activeCar.yaw) * 10.5;
+      const cx = activeCar.x + camBackX;
+      const cz = activeCar.z + camBackZ;
+      const cy = Math.max(F.getTerrainHeight(cx, cz) + 1.2, activeCar.y + 4.4);
+      camera.fov = F.lerp(camera.fov, keys['ShiftLeft'] ? 74 : 66, Math.min(1, dt * 8));
+      camera.updateProjectionMatrix();
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
+      camera.lookAt(activeCar.x, activeCar.y + 1.4, activeCar.z);
+
+      F.ui.updateHUD(player, getAliveCount(), null, 0, '', true, 'Exit Car');
       F.ui.renderMinimap(player, F.storm);
       return;
     }
@@ -1629,9 +1867,12 @@
 
     F.ui.setCrosshair(rightDown && !buildKind, isScope, bloomTimer > 0);
 
-    // Nearby chest prompt
+    // Nearby chest or car prompt
+    const nearbyCar = findNearbyCar(player.x, player.z, 4.6);
     const nearbyChest = F.map.findNearbyChest(player.x, player.y, player.z, 3.6);
-    F.ui.updateHUD(player, getAliveCount(), buildKind, actionProg, actionLabel, nearbyChest);
+    const promptObj = nearbyChest || nearbyCar;
+    const promptText = nearbyChest ? 'Open Chest' : nearbyCar ? 'Drive Car' : 'Open Chest';
+    F.ui.updateHUD(player, getAliveCount(), buildKind, actionProg, actionLabel, promptObj, promptText);
     F.ui.renderMinimap(player, F.storm);
   }
 
@@ -1669,6 +1910,17 @@
       else if (e.code === 'KeyC') toggleBuild('ramp');
       else if (e.code === 'KeyX') toggleBuild('floor');
       else if (e.code === 'KeyE') {
+        if (activeCar) {
+          // Hop out to the side of the car
+          const rx = Math.cos(activeCar.yaw) * 2.4;
+          const rz = -Math.sin(activeCar.yaw) * 2.4;
+          player.x = activeCar.x + rx;
+          player.z = activeCar.z + rz;
+          player.y = F.getTerrainHeight(player.x, player.z);
+          player.charMesh.root.visible = !firstPerson;
+          activeCar = null;
+          return;
+        }
         const chest = F.map.findNearbyChest(player.x, player.y, player.z, 3.8);
         if (chest) {
           const chestIdx = F.map.chests.indexOf(chest);
@@ -1684,6 +1936,15 @@
             F.effects.spawnBurst(new THREE.Vector3(chest.x, chest.y + 0.8, chest.z), 0xfacc15, 16, 7);
             F.ui.showBanner(`+${loot.wood} WOOD${loot.shields ? ' • +1 SHIELD' : ''}${loot.medkits ? ' • +1 MEDKIT' : ''}`, 1.8);
           }
+          return;
+        }
+        const car = findNearbyCar(player.x, player.z, 4.8);
+        if (car && busPhase === 'none') {
+          activeCar = car;
+          buildKind = null;
+          F.building.hideGhost();
+          stopEmote();
+          F.audio.build();
         }
       }
     });

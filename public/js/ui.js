@@ -20,7 +20,7 @@
       el('hud').classList.toggle('hidden', name !== 'game');
     },
 
-    updateHUD(player, aliveCount, buildKind, actionProgress, actionLabel, nearbyChest) {
+    updateHUD(player, aliveCount, buildKind, actionProgress, actionLabel, nearbyChest, interactText = 'Open Chest') {
       el('alive-count').textContent = aliveCount;
       el('elim-count').textContent = player.elims;
 
@@ -61,6 +61,7 @@
 
       // Interact prompt
       el('interact-prompt').classList.toggle('hidden', !nearbyChest);
+      if (nearbyChest && el('interact-text')) el('interact-text').textContent = interactText;
     },
 
     setCrosshair(isAds, isSniperScope, bloom = false) {

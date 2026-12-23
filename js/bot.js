@@ -45,12 +45,36 @@
       goalZ: F.rand(-48, 48),
       goalTimer: F.rand(3, 8),
       firingAnim: 0,
+      inAirDrop: true,
+      busJumpT: F.rand(0.14, 0.84),
+      airPhase: 'bus', // 'bus' | 'glide' | 'none'
       charMesh
     };
   };
 
   F.updateBot = function (bot, dt, allActors, fireCallback, moveAndCollide) {
-    if (!bot.alive) return;
+    if (!bot.alive || bot.airPhase === 'bus') return;
+
+    // While gliding down from the Battle Bus, drift gently to the ground!
+    if (bot.airPhase === 'glide') {
+      bot.vy = Math.max(bot.vy - F.GRAVITY * dt * 0.25, -9.0);
+      bot.vx = Math.sin(bot.yaw) * 4.5;
+      bot.vz = Math.cos(bot.yaw) * 4.5;
+      moveAndCollide(bot, dt);
+      bot.charMesh.root.position.set(bot.x, bot.y, bot.z);
+      bot.charMesh.root.rotation.y = bot.yaw;
+      if (bot.gliderMesh) {
+        bot.gliderMesh.visible = true;
+        bot.gliderMesh.position.set(bot.x, bot.y, bot.z);
+        bot.gliderMesh.rotation.y = bot.yaw;
+      }
+      if (bot.grounded) {
+        bot.airPhase = 'none';
+        bot.inAirDrop = false;
+        if (bot.gliderMesh) bot.gliderMesh.visible = false;
+      }
+      return;
+    }
 
     bot.fireTimer = Math.max(0, bot.fireTimer - dt);
     bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);

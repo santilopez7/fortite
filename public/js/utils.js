@@ -1,7 +1,7 @@
 window.FORTITE = window.FORTITE || {};
 
 (function (F) {
-  F.ISLAND_RADIUS = 108;
+  F.ISLAND_RADIUS = 165;
   F.GRID_SIZE = 4;
   F.WALL_HEIGHT = 3.6;
   F.GRAVITY = 28;

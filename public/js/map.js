@@ -147,7 +147,7 @@
       const skyTex = new THREE.CanvasTexture(skyCanvas);
       skyTex.encoding = THREE.sRGBEncoding;
       const skyDome = new THREE.Mesh(
-        new THREE.SphereGeometry(360, 24, 16),
+        new THREE.SphereGeometry(520, 24, 16),
         new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
       );
       scene.add(skyDome);
@@ -165,13 +165,13 @@
       scene.add(hemi);
 
       const sun = new THREE.DirectionalLight(0xfff1cf, 1.45);
-      sun.position.set(85, 115, 60);
+      sun.position.set(110, 145, 75);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
       sun.shadow.camera.near = 20;
-      sun.shadow.camera.far = 280;
-      const d = 120;
+      sun.shadow.camera.far = 360;
+      const d = 175;
       sun.shadow.camera.left = -d;
       sun.shadow.camera.right = d;
       sun.shadow.camera.top = d;
@@ -210,8 +210,8 @@
     },
 
     _buildTerrain(scene) {
-      const size = 260;
-      const segs = 104;
+      const size = 400;
+      const segs = 120;
       const geo = new THREE.PlaneGeometry(size, size, segs, segs);
       geo.rotateX(-Math.PI / 2);
 
@@ -254,7 +254,7 @@
     },
 
     _buildOcean(scene) {
-      const geo = new THREE.PlaneGeometry(900, 900);
+      const geo = new THREE.PlaneGeometry(1200, 1200);
       geo.rotateX(-Math.PI / 2);
       const mat = new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
@@ -414,10 +414,10 @@
         metalness: 0.04
       });
 
-      // Place stylized trees across the island, avoiding POIs
+      // Place stylized trees across the bigger island, avoiding POIs
       let placed = 0;
       let attempts = 0;
-      while (placed < 52 && attempts < 300) {
+      while (placed < 84 && attempts < 450) {
         attempts++;
         const ang = F.rand(0, Math.PI * 2);
         const rad = F.rand(18, F.ISLAND_RADIUS * 0.82);
@@ -468,7 +468,7 @@
       }
 
       // Rocks / Boulders for natural cover
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 36; i++) {
         const ang = F.rand(0, Math.PI * 2);
         const rad = F.rand(18, F.ISLAND_RADIUS * 0.8);
         const x = Math.cos(ang) * rad;
