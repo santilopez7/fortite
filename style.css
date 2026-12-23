@@ -254,6 +254,24 @@ html, body {
   background: rgba(88, 28, 135, 0.85);
 }
 
+.fpv-pill {
+  pointer-events: auto;
+  cursor: pointer;
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #fff;
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+.fpv-pill:hover {
+  border-color: #38bdf8;
+}
+
+.fpv-pill.active-1p {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.85);
+}
+
 #minimap-wrap {
   position: relative;
   width: 164px;

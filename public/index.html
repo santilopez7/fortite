@@ -37,6 +37,10 @@
       <!-- Top Right: Stats + Minimap -->
       <div id="top-right">
         <div id="status-badges">
+          <button type="button" id="fpv-btn" class="stat-pill fpv-pill" title="Toggle First-Person (F)">
+            <span class="stat-label">VIEW</span>
+            <span id="fpv-label" class="stat-value">3P</span>
+          </button>
           <div class="stat-pill storm-pill" id="storm-pill">
             <span class="stat-label" id="storm-label">STORM</span>
             <span id="storm-timer" class="stat-value">0:20</span>
@@ -241,6 +245,14 @@
         <div id="online-roster" class="online-roster hidden"></div>
 
         <div class="lobby-row">
+          <label for="camera-select">CAMERA</label>
+          <select id="camera-select">
+            <option value="3p" selected>Third-Person (3P)</option>
+            <option value="1p">First-Person (1P)</option>
+          </select>
+        </div>
+
+        <div class="lobby-row">
           <label for="team-select">TEAM</label>
           <select id="team-select">
             <option value="solo" selected>Solo (FFA)</option>
@@ -265,7 +277,7 @@
           <div><b>WASD / Arrows</b> Move • <b>Space</b> Jump • <b>Shift</b> Sprint</div>
           <div><b>LMB</b> Shoot / Build • <b>RMB</b> ADS / Scope</div>
           <div><b>1-3</b> Guns • <b>4-5</b> Heal • <b>V</b> Pickaxe • <b>T</b> Emote</div>
-          <div><b>Q</b> Wall • <b>C</b> Ramp • <b>X</b> Floor • <b>E</b> Chest</div>
+          <div><b>Q</b> Wall • <b>C</b> Ramp • <b>X</b> Floor • <b>E</b> Chest • <b>F</b> 1P/3P</div>
         </div>
       </div>
     </div>

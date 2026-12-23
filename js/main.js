@@ -57,6 +57,7 @@
   let teamTags = new Map(); // id -> DOM element
   let pickSwingTimer = 0;
   let touchMove = { x: 0, z: 0 };
+  let firstPerson = false;
 
   // Shrinking Storm Circle state
   const STORM_PHASES = [
@@ -92,6 +93,7 @@
     buildSkinPicker();
     initUsernameInput();
     initTeamSelect();
+    initCameraToggle();
     initOnlineLobby();
     initStormWall();
     initBattleBus();
@@ -510,6 +512,33 @@
         F.net.send({ type: 'meta', team: selectedTeam });
       }
     });
+  }
+
+  function setFirstPerson(enabled) {
+    firstPerson = !!enabled;
+    const lbl = document.getElementById('fpv-label');
+    const btn = document.getElementById('fpv-btn');
+    const sel = document.getElementById('camera-select');
+    if (lbl) lbl.textContent = firstPerson ? '1P' : '3P';
+    if (btn) btn.classList.toggle('active-1p', firstPerson);
+    if (sel) sel.value = firstPerson ? '1p' : '3p';
+  }
+
+  function initCameraToggle() {
+    const sel = document.getElementById('camera-select');
+    if (sel) {
+      sel.addEventListener('change', () => setFirstPerson(sel.value === '1p'));
+    }
+    const btn = document.getElementById('fpv-btn');
+    if (btn) {
+      const toggle = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setFirstPerson(!firstPerson);
+      };
+      btn.addEventListener('click', toggle);
+      btn.addEventListener('touchstart', toggle, { passive: false });
+    }
   }
 
   function initBattleBus() {
@@ -1524,11 +1553,11 @@
       }
     }
 
-    // Update character model
+    // Update character model (hide in First-Person or Sniper Scope so head/pack never blocks view)
     player.charMesh.root.position.set(player.x, player.y, player.z);
     player.charMesh.root.rotation.y = player.yaw;
     const isScope = rightDown && !buildKind && player.slot === 2;
-    player.charMesh.root.visible = !isScope;
+    player.charMesh.root.visible = !isScope && !firstPerson;
     if (activeEmote) {
       F.animateEmote(player.charMesh, activeEmote, clock.elapsedTime);
     } else {
@@ -1573,8 +1602,8 @@
     camera.fov = F.lerp(camera.fov, targetFov, Math.min(1, dt * 12));
     camera.updateProjectionMatrix();
 
-    if (isScope) {
-      camera.position.set(player.x, player.y + F.PLAYER_EYE + 0.1, player.z);
+    if (isScope || firstPerson) {
+      camera.position.set(player.x, player.y + F.PLAYER_EYE + 0.05, player.z);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
       camera.quaternion.copy(q);
     } else {
@@ -1625,6 +1654,7 @@
       else if (e.code === 'Digit4') { if (emoteMenuOpen) triggerEmote('spin'); else selectSlot(3); }
       else if (e.code === 'Digit5') selectSlot(4);
       else if (e.code === 'KeyV' || e.code === 'Digit0') selectSlot(5);
+      else if (e.code === 'KeyF') setFirstPerson(!firstPerson);
       else if (e.code === 'KeyT') {
         emoteMenuOpen = !emoteMenuOpen;
         document.getElementById('emote-menu').classList.toggle('hidden', !emoteMenuOpen);
