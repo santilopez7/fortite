@@ -48,11 +48,13 @@
       inAirDrop: true,
       busJumpT: F.rand(0.14, 0.84),
       airPhase: 'bus', // 'bus' | 'glide' | 'none'
+      drivingCar: null,
+      carCooldown: F.rand(3, 10),
       charMesh
     };
   };
 
-  F.updateBot = function (bot, dt, allActors, fireCallback, moveAndCollide) {
+  F.updateBot = function (bot, dt, allActors, fireCallback, moveAndCollide, cars = []) {
     if (!bot.alive || bot.airPhase === 'bus') return;
 
     // While gliding down from the Battle Bus, drift gently to the ground!
@@ -79,8 +81,79 @@
     bot.fireTimer = Math.max(0, bot.fireTimer - dt);
     bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);
     bot.firingAnim = Math.max(0, bot.firingAnim - dt);
+    bot.carCooldown = Math.max(0, bot.carCooldown - dt);
     bot.goalTimer -= dt;
     bot.strafeTimer -= dt;
+
+    // Bot driving a car around the island!
+    if (bot.drivingCar) {
+      const car = bot.drivingCar;
+      // Check if an enemy is close or bot is hurt -> hop out to fight!
+      let closeEnemy = false;
+      for (const other of allActors) {
+        if (!other.alive || other === bot || other.inAirDrop) continue;
+        if (F.dist2D(car.x, car.z, other.x, other.z) < 22) { closeEnemy = true; break; }
+      }
+      if (closeEnemy || bot.hp < 45 || F.dist2D(car.x, car.z, bot.goalX, bot.goalZ) < 10) {
+        car.driver = null;
+        car.speed = 0;
+        bot.drivingCar = null;
+        bot.carCooldown = F.rand(12, 22);
+        bot.x = car.x + Math.cos(car.yaw) * 2.5;
+        bot.z = car.z - Math.sin(car.yaw) * 2.5;
+        bot.y = F.getTerrainHeight(bot.x, bot.z);
+        bot.charMesh.root.visible = true;
+      } else {
+        // Steer car toward goal (prefer safe zone if outside!)
+        if (F.storm && Math.hypot(car.x - F.storm.targetX, car.z - F.storm.targetZ) > F.storm.targetRadius * 0.8) {
+          bot.goalX = F.storm.targetX;
+          bot.goalZ = F.storm.targetZ;
+        }
+        const dx = bot.goalX - car.x;
+        const dz = bot.goalZ - car.z;
+        const targetYaw = Math.atan2(-dx, -dz);
+        car.yaw += F.angleDiff(car.yaw, targetYaw) * Math.min(1, dt * 1.8);
+        car.speed = F.lerp(car.speed, 13.5, Math.min(1, dt * 2.5));
+        car.x -= Math.sin(car.yaw) * car.speed * dt;
+        car.z -= Math.cos(car.yaw) * car.speed * dt;
+        const maxR = F.ISLAND_RADIUS * 0.86;
+        const cr = Math.hypot(car.x, car.z);
+        if (cr > maxR) {
+          car.x = (car.x / cr) * maxR;
+          car.z = (car.z / cr) * maxR;
+          bot.goalX = 0;
+          bot.goalZ = 0;
+        }
+        car.y = F.getTerrainHeight(car.x, car.z);
+        car.mesh.position.set(car.x, car.y, car.z);
+        car.mesh.rotation.y = car.yaw;
+        for (const w of car.wheels) w.rotation.x -= car.speed * dt * 1.4;
+        bot.x = car.x;
+        bot.y = car.y + 0.6;
+        bot.z = car.z;
+        bot.yaw = car.yaw;
+        bot.charMesh.root.visible = false;
+        return;
+      }
+    } else if (bot.carCooldown <= 0 && cars.length > 0 && !bot.target) {
+      // Hop into a nearby empty car to roam / rotate into the safe zone!
+      for (const car of cars) {
+        if (car.driver) continue;
+        if (F.dist2D(bot.x, bot.z, car.x, car.z) < 9.5) {
+          car.driver = bot;
+          bot.drivingCar = car;
+          bot.charMesh.root.visible = false;
+          if (F.storm) {
+            bot.goalX = F.storm.targetX + F.rand(-12, 12);
+            bot.goalZ = F.storm.targetZ + F.rand(-12, 12);
+          } else {
+            bot.goalX = F.rand(-70, 70);
+            bot.goalZ = F.rand(-70, 70);
+          }
+          return;
+        }
+      }
+    }
 
     if (bot.strafeTimer <= 0) {
       bot.strafeDir = -bot.strafeDir;

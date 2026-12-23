@@ -423,6 +423,11 @@
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
+      if (target.drivingCar) {
+        target.drivingCar.driver = null;
+        target.drivingCar.speed = 0;
+        target.drivingCar = null;
+      }
       if (target.charMesh.root.parent) scene.remove(target.charMesh.root);
       F.ui.addKillFeed('The Storm', target.name, 'Storm', target.isPlayer);
       checkMatchEnd();
@@ -712,6 +717,7 @@
         z: s.z,
         yaw: built.group.rotation.y,
         speed: 0,
+        driver: null,
         mesh: built.group,
         wheels: built.wheels
       });
@@ -721,6 +727,7 @@
   function findNearbyCar(x, z, maxDist = 4.6) {
     let best = null, bestD = maxDist;
     for (const c of cars) {
+      if (c.driver && c.driver !== player) continue;
       const d = Math.hypot(c.x - x, c.z - z);
       if (d < bestD) { bestD = d; best = c; }
     }
@@ -1453,6 +1460,11 @@
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
+      if (target.drivingCar) {
+        target.drivingCar.driver = null;
+        target.drivingCar.speed = 0;
+        target.drivingCar = null;
+      }
       F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0xfacc15, 20, 9);
       F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0x38bdf8, 12, 8);
       if (target.charMesh.root.parent) scene.remove(target.charMesh.root);
@@ -1918,6 +1930,7 @@
           player.z = activeCar.z + rz;
           player.y = F.getTerrainHeight(player.x, player.z);
           player.charMesh.root.visible = !firstPerson;
+          activeCar.driver = null;
           activeCar = null;
           return;
         }
@@ -1941,6 +1954,7 @@
         const car = findNearbyCar(player.x, player.z, 4.8);
         if (car && busPhase === 'none') {
           activeCar = car;
+          car.driver = player;
           buildKind = null;
           F.building.hideGhost();
           stopEmote();
@@ -2115,7 +2129,7 @@
       updateStorm(dt);
       updatePlayer(dt);
       for (const b of bots) {
-        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide);
+        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide, cars);
       }
       // Smoothly interpolate remote online players & stream our state
       for (const rp of remotePlayers.values()) {
@@ -2153,7 +2167,7 @@
       matchTime += dt;
       updateStorm(dt);
       for (const b of bots) {
-        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide);
+        F.updateBot(b, dt, allActors, fireWeapon, moveAndCollide, cars);
       }
       for (const rp of remotePlayers.values()) {
         if (!rp.alive) continue;
