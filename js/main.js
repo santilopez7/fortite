@@ -1385,6 +1385,19 @@
       return;
     }
 
+    // Always record match start on /players dashboard (works for Solo AND Online!)
+    try {
+      fetch('/api/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: playerName || 'Player',
+          skin: selectedSkin ? selectedSkin.id : 'soldier',
+          room: (F.net && F.net.connected && F.net.room) ? F.net.room : 'SOLO'
+        })
+      }).catch(() => {});
+    } catch (_) {}
+
     const onlineCount = (F.net && F.net.connected) ? Math.max(1, roomRoster.size) : 1;
     // When online, fill remaining slots with AI bots so matches are always lively
     botCount = (F.net && F.net.connected) ? Math.max(0, chosenBots - (onlineCount - 1)) : chosenBots;

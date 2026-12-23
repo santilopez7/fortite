@@ -292,6 +292,16 @@ export default {
       return statsStub.fetch("https://internal/internal/list");
     }
 
+    if (url.pathname === "/api/join" && request.method === "POST") {
+      const statsId = env.GAME_ROOM.idFromName("__STATS__");
+      const statsStub = env.GAME_ROOM.get(statsId);
+      return statsStub.fetch("https://internal/internal/record", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: request.body,
+      });
+    }
+
     if (url.pathname === "/players" || url.pathname === "/players/") {
       if (env.ASSETS) {
         return env.ASSETS.fetch(new Request(new URL("/players.html", url.origin), request));
