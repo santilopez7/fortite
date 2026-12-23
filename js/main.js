@@ -269,12 +269,14 @@
 
   function initLobbyTabs() {
     const tabs = document.querySelectorAll('.lobby-tab');
+    const playPanel = document.getElementById('tab-panel-play');
     const skinsPanel = document.getElementById('tab-panel-skins');
     const umbPanel = document.getElementById('tab-panel-umbrellas');
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => {
         activeLobbyTab = tab.dataset.tab || 'play';
         tabs.forEach((t) => t.classList.toggle('active', t === tab));
+        if (playPanel) playPanel.classList.toggle('hidden', activeLobbyTab !== 'play');
         if (skinsPanel) skinsPanel.classList.toggle('hidden', activeLobbyTab !== 'skins');
         if (umbPanel) umbPanel.classList.toggle('hidden', activeLobbyTab !== 'umbrellas');
         if (lobbyUmbrellaMesh) lobbyUmbrellaMesh.visible = (activeLobbyTab === 'umbrellas');
