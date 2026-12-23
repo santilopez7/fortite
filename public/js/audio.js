@@ -296,6 +296,19 @@
       notes.forEach((n, i) => {
         playTone(n, n, 0.42, 0.15, 'triangle', i * 0.11);
       });
+    },
+
+    bonk() {
+      // Funny comic cartoon "BONK!" knockout sound
+      playTone(460, 145, 0.16, 0.34, 'triangle');
+      playTone(230, 95, 0.2, 0.24, 'sine', 0.03);
+      noiseBurst(0.06, 900, 3200, 0.16);
+    },
+
+    bounce() {
+      // Turbo launch pad spring whoosh!
+      playTone(190, 760, 0.26, 0.28, 'sine');
+      noiseBurst(0.28, 300, 2400, 0.22);
     }
   };
 })(window.FORTITE);

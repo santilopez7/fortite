@@ -25,6 +25,7 @@
   // Lobby state (dedicated blue Fortnite-style studio scene!)
   let lobbyScene = null;
   let selectedSkin = F.SKINS[0];
+  let selectedHat = F.HATS[0];
   let selectedUmbrella = F.UMBRELLAS[0];
   let activeLobbyTab = 'play';
   let lobbyUmbrellaMesh = null;
@@ -53,9 +54,12 @@
   let busEnd = { x: 135, z: 55 };
   let gliderMesh = null;
 
-  // Driveable cars on the island
+  // Driveable cars, launch pads & spinning knockouts
   let cars = [];
   let activeCar = null;
+  let launchPads = [];
+  let knockouts = []; // { mesh, vx, vy, vz, life }
+  let padCooldown = 0;
 
   // Emotes, Teams, Pickaxe & Touch state
   let activeEmote = null; // null | 'dance' | 'floss' | 'wave' | 'spin'
@@ -98,6 +102,7 @@
 
     initLobbyStage();
     buildSkinPicker();
+    buildHatPicker();
     buildUmbrellaPicker();
     initLobbyTabs();
     initUsernameInput();
@@ -107,6 +112,7 @@
     initStormWall();
     initBattleBus();
     initCars();
+    initLaunchPads();
     initEmoteMenu();
     initTouchControls();
 
@@ -211,6 +217,7 @@
     }
     lobbyChar = F.createCharacterMesh({
       model: selectedSkin.model,
+      hat: selectedHat.id,
       body: selectedSkin.body,
       pants: selectedSkin.pants,
       accent: selectedSkin.accent
@@ -267,10 +274,35 @@
     if (nameEl) nameEl.textContent = selectedUmbrella.name;
   }
 
+  function buildHatPicker() {
+    const grid = document.getElementById('hat-grid');
+    const nameEl = document.getElementById('selected-hat-name');
+    if (!grid) return;
+    grid.innerHTML = '';
+    F.HATS.forEach((hat) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skin-card' + (hat.id === selectedHat.id ? ' selected' : '');
+      btn.innerHTML = `<span class="skin-swatch" style="background:${hat.swatch};display:inline-flex;align-items:center;justify-content:center;font-size:13px">${hat.icon}</span><span>${hat.name}</span>`;
+      btn.addEventListener('click', () => {
+        selectedHat = hat;
+        if (nameEl) nameEl.textContent = hat.name;
+        grid.querySelectorAll('.skin-card').forEach((c) => c.classList.remove('selected'));
+        btn.classList.add('selected');
+        rebuildLobbyCharacter();
+        F.audio.unlock();
+        F.audio.hit(false, true);
+      });
+      grid.appendChild(btn);
+    });
+    if (nameEl) nameEl.textContent = selectedHat.name;
+  }
+
   function initLobbyTabs() {
     const tabs = document.querySelectorAll('.lobby-tab');
     const playPanel = document.getElementById('tab-panel-play');
     const skinsPanel = document.getElementById('tab-panel-skins');
+    const hatsPanel = document.getElementById('tab-panel-hats');
     const umbPanel = document.getElementById('tab-panel-umbrellas');
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -278,6 +310,7 @@
         tabs.forEach((t) => t.classList.toggle('active', t === tab));
         if (playPanel) playPanel.classList.toggle('hidden', activeLobbyTab !== 'play');
         if (skinsPanel) skinsPanel.classList.toggle('hidden', activeLobbyTab !== 'skins');
+        if (hatsPanel) hatsPanel.classList.toggle('hidden', activeLobbyTab !== 'hats');
         if (umbPanel) umbPanel.classList.toggle('hidden', activeLobbyTab !== 'umbrellas');
         if (lobbyUmbrellaMesh) lobbyUmbrellaMesh.visible = (activeLobbyTab === 'umbrellas');
         F.audio.unlock();
@@ -468,6 +501,13 @@
 
     const playerDist = Math.hypot(player.x - s.x, player.z - s.z);
     F.ui.setStormUI(s.timer, s.shrinking, playerDist > s.radius);
+
+    // Neon Night / Disco Storm atmosphere! Darkens into glowing midnight purple while storm closes
+    const targetFog = s.shrinking ? 0x26114d : 0x9fd7f5;
+    if (scene.fog) scene.fog.color.lerp(new THREE.Color(targetFog), Math.min(1, dt * 1.4));
+    if (scene.background && scene.background.isColor) {
+      scene.background.lerp(new THREE.Color(targetFog), Math.min(1, dt * 1.4));
+    }
 
     // Apply periodic storm damage every 1 second (bypasses shield, just like Fortnite!)
     stormTickTimer += dt;
@@ -869,6 +909,51 @@
   }
   F.resolveCarCollision = resolveCarCollision;
 
+  function initLaunchPads() {
+    for (const p of launchPads) {
+      if (p.mesh && p.mesh.parent) scene.remove(p.mesh);
+    }
+    launchPads = [];
+    const spots = [
+      [18, -14], [-24, 18], [42, 34], [-42, -32],
+      [68, -22], [-68, 22], [10, 62], [-12, -62]
+    ];
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.6 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    spots.forEach(([x, z]) => {
+      const y = F.getTerrainHeight(x, z);
+      const pg = new THREE.Group();
+      pg.position.set(x, y + 0.08, z);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, 0.24, 20), baseMat);
+      pg.add(pad);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.27, 20), glowMat);
+      pg.add(disc);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.1, 8, 24), rimMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.16;
+      pg.add(ring);
+      scene.add(pg);
+      launchPads.push({ x, y, z, mesh: pg, ring });
+    });
+  }
+
+  function spawnTurboCarNear(x, z, yaw) {
+    const built = createCarMesh(0xfacc15);
+    const sx = x - Math.sin(yaw) * 6.5;
+    const sz = z - Math.cos(yaw) * 6.5;
+    const sy = F.getTerrainHeight(sx, sz);
+    built.group.position.set(sx, sy, sz);
+    built.group.rotation.y = yaw;
+    scene.add(built.group);
+    cars.push({
+      x: sx, y: sy, z: sz, yaw,
+      speed: 0, driver: null, isTurbo: true,
+      mesh: built.group, wheels: built.wheels
+    });
+    F.effects.spawnBurst(new THREE.Vector3(sx, sy + 1.4, sz), 0xfacc15, 22, 9);
+  }
+
   function findNearbyCar(x, z, maxDist = 4.6) {
     let best = null, bestD = maxDist;
     for (const c of cars) {
@@ -1249,6 +1334,7 @@
     const sy = F.getTerrainHeight(sx, sz);
     const charMesh = F.createCharacterMesh({
       model: selectedSkin.model,
+      hat: selectedHat.id,
       body: selectedSkin.body,
       pants: selectedSkin.pants,
       accent: selectedSkin.accent
@@ -1614,7 +1700,17 @@
       }
       F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0xfacc15, 20, 9);
       F.effects.spawnBurst(new THREE.Vector3(target.x, target.y + 1.0, target.z), 0x38bdf8, 12, 8);
-      if (target.charMesh.root.parent) scene.remove(target.charMesh.root);
+      // Funny spinning ragdoll knockout launch + comic "BONK!"
+      if (target.charMesh && target.charMesh.root) {
+        F.audio.bonk();
+        knockouts.push({
+          mesh: target.charMesh.root,
+          vx: F.rand(-6, 6),
+          vy: F.rand(12, 16),
+          vz: F.rand(-6, 6),
+          life: 1.6
+        });
+      }
 
       const killerName = attacker ? attacker.name : 'The Island';
       F.ui.addKillFeed(killerName, target.name, weaponName, (attacker && attacker.isPlayer) || target.isPlayer);
@@ -1629,7 +1725,12 @@
         attacker.shields = Math.min(3, attacker.shields + (Math.random() < 0.65 ? 1 : 0));
         attacker.medkits = Math.min(3, attacker.medkits + (Math.random() < 0.45 ? 1 : 0));
         F.audio.elim();
-        F.ui.showBanner(`ELIMINATED ${target.name.toUpperCase()}!`);
+        if (attacker.elims === 3) {
+          spawnTurboCarNear(attacker.x, attacker.z, attacker.yaw);
+          F.ui.showBanner('KILLSTREAK x3! GOLDEN TURBO CAR DROPPED!', 3.2);
+        } else {
+          F.ui.showBanner(`BONK! ELIMINATED ${target.name.toUpperCase()}!`);
+        }
       }
 
       checkMatchEnd();
@@ -1869,6 +1970,18 @@
         activeCar.speed = 0;
       }
       activeCar.y = F.getTerrainHeight(activeCar.x, activeCar.z);
+      // Bouncy launch pads launch cars way into the air too!
+      if (padCooldown <= 0) {
+        for (const p of launchPads) {
+          if (Math.hypot(activeCar.x - p.x, activeCar.z - p.z) < 2.6) {
+            activeCar.speed = Math.max(activeCar.speed, activeCar.isTurbo ? 34 : 28);
+            padCooldown = 0.9;
+            F.audio.bounce();
+            F.effects.spawnBurst(new THREE.Vector3(p.x, p.y + 0.8, p.z), 0xfacc15, 16, 8);
+            break;
+          }
+        }
+      }
       activeCar.mesh.position.set(activeCar.x, activeCar.y, activeCar.z);
       activeCar.mesh.rotation.y = activeCar.yaw;
       for (const w of activeCar.wheels) w.rotation.x -= activeCar.speed * dt * 1.4;
@@ -1896,6 +2009,21 @@
     }
 
     if (!activeCar) F.audio.updateEngine(false);
+    padCooldown = Math.max(0, padCooldown - dt);
+
+    // Check if player steps onto a glowing bouncy turbo Launch Pad!
+    if (busPhase === 'none' && padCooldown <= 0) {
+      for (const p of launchPads) {
+        if (Math.hypot(player.x - p.x, player.z - p.z) < 2.2 && Math.abs(player.y - p.y) < 2.0) {
+          player.vy = 25;
+          player.grounded = false;
+          padCooldown = 0.8;
+          F.audio.bounce();
+          F.effects.spawnBurst(new THREE.Vector3(p.x, p.y + 0.6, p.z), 0x22d3ee, 14, 7);
+          break;
+        }
+      }
+    }
 
     // 2. Movement input (WASD + Arrow Keys + Mobile Joystick)
     let ix = touchMove.x;
@@ -2224,6 +2352,25 @@
 
     F.map.update(dt, time);
     F.effects.update(dt);
+
+    // Animate spinning comic knockout ragdolls & pulsing launch pads!
+    for (let i = knockouts.length - 1; i >= 0; i--) {
+      const k = knockouts[i];
+      k.life -= dt;
+      k.vy -= F.GRAVITY * 0.75 * dt;
+      k.mesh.position.x += k.vx * dt;
+      k.mesh.position.y += k.vy * dt;
+      k.mesh.position.z += k.vz * dt;
+      k.mesh.rotation.x += dt * 9.5;
+      k.mesh.rotation.z += dt * 7.2;
+      if (k.life <= 0) {
+        if (k.mesh.parent) scene.remove(k.mesh);
+        knockouts.splice(i, 1);
+      }
+    }
+    for (const p of launchPads) {
+      p.ring.scale.setScalar(1 + Math.sin(time * 5 + p.x) * 0.08);
+    }
 
     if (mode === 'title') {
       // Dedicated blue Fortnite-style lobby scene with your squad standing side-by-side!

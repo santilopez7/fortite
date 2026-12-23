@@ -1277,6 +1277,85 @@
     }
     setWeapon('ar');
 
+    // --- Mix-and-Match Accessory Hat Attachment (works on ANY skin!) ---
+    const hatId = palette.hat || 'none';
+    if (hatId && hatId !== 'none') {
+      const hatAnchor = new THREE.Group();
+      // Taller anchor for giant costume skins like Banana, Pickle, Hot Dog, Spongey, Starry, Boxy
+      const tallSkins = ['banana', 'pickle', 'hotdog', 'spongey', 'starry'];
+      const hatY = tallSkins.includes(model) ? 1.0 : model === 'boxy' ? 0.65 : 0.49;
+      hatAnchor.position.set(0, hatY, 0);
+
+      if (hatId === 'crown') {
+        const gMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.85 });
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.14, 14), gMat);
+        hatAnchor.add(band);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), gMat);
+          sp.position.set(Math.cos(a) * 0.18, 0.12, Math.sin(a) * 0.18);
+          hatAnchor.add(sp);
+        }
+      } else if (hatId === 'santahat') {
+        const red = new THREE.MeshStandardMaterial({ color: 0xcc1818, roughness: 0.65 });
+        const fur = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+        const br = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.048, 8, 18), fur);
+        br.rotation.x = Math.PI / 2;
+        hatAnchor.add(br);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.42, 12), red);
+        cone.position.y = 0.2;
+        cone.rotation.x = 0.22;
+        hatAnchor.add(cone);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), fur);
+        pom.position.set(0, 0.4, 0.09);
+        hatAnchor.add(pom);
+      } else if (hatId === 'tophat') {
+        const blk = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+        const band = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), blk);
+        hatAnchor.add(brim);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.36, 16), blk);
+        top.position.y = 0.19;
+        hatAnchor.add(top);
+        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.06, 16), band);
+        rib.position.y = 0.06;
+        hatAnchor.add(rib);
+      } else if (hatId === 'halo') {
+        const glow = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.028, 8, 24), glow);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 0.18;
+        hatAnchor.add(halo);
+      } else if (hatId === 'party') {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.38, 12), new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.4 }));
+        cone.position.y = 0.18;
+        hatAnchor.add(cone);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        pom.position.y = 0.39;
+        hatAnchor.add(pom);
+      } else if (hatId === 'horns') {
+        const hMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 });
+        [-0.18, 0.18].forEach((hx) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.28, 8), hMat);
+          horn.position.set(hx, 0.08, 0);
+          horn.rotation.z = hx < 0 ? 0.55 : -0.55;
+          hatAnchor.add(horn);
+        });
+      } else if (hatId === 'propeller') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 }));
+        hatAnchor.add(cap);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        pin.position.y = 0.24;
+        hatAnchor.add(pin);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.065), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        blade.position.y = 0.3;
+        hatAnchor.add(blade);
+      }
+
+      if (tallSkins.includes(model)) torso.add(hatAnchor);
+      else headPivot.add(hatAnchor);
+    }
+
     return {
       root,
       torso,

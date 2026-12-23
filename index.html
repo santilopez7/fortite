@@ -210,6 +210,7 @@
         <nav class="lobby-tabs" aria-label="Lobby sections">
           <button type="button" class="lobby-tab active" data-tab="play">PLAY</button>
           <button type="button" class="lobby-tab" data-tab="skins">SKINS</button>
+          <button type="button" class="lobby-tab" data-tab="hats">HATS</button>
           <button type="button" class="lobby-tab" data-tab="umbrellas">GLIDERS</button>
         </nav>
         <div class="lobby-hint">Drag center to spin</div>
@@ -222,6 +223,16 @@
         <div class="selected-skin-bar">
           <span class="selected-skin-label">EQUIPPED</span>
           <span id="selected-skin-name" class="selected-skin-name">Soldier</span>
+        </div>
+      </div>
+
+      <!-- Left Panel: Hats Picker (shown only on HATS tab) -->
+      <div id="tab-panel-hats" class="lobby-panel lobby-left hidden">
+        <div class="panel-header">LOCKER • HATS</div>
+        <div id="hat-grid" class="skin-grid"></div>
+        <div class="selected-skin-bar">
+          <span class="selected-skin-label">EQUIPPED</span>
+          <span id="selected-hat-name" class="selected-skin-name">None</span>
         </div>
       </div>
 

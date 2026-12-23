@@ -117,6 +117,17 @@ window.FORTITE = window.FORTITE || {};
     { id: 'sunset',  name: 'Sunset',     icon: '🟠', colorA: '#f97316', colorB: '#fde047' }
   ];
 
+  F.HATS = [
+    { id: 'none',     name: 'None',      icon: '✖️', swatch: '#475569' },
+    { id: 'crown',    name: 'Crown',     icon: '👑', swatch: '#facc15' },
+    { id: 'santahat', name: 'Santa Hat', icon: '🎅', swatch: '#dc2626' },
+    { id: 'tophat',   name: 'Top Hat',   icon: '🎩', swatch: '#0f172a' },
+    { id: 'halo',     name: 'Halo',      icon: '😇', swatch: '#fde047' },
+    { id: 'party',    name: 'Party Hat', icon: '🥳', swatch: '#ec4899' },
+    { id: 'horns',    name: 'Horns',     icon: '😈', swatch: '#991b1b' },
+    { id: 'propeller',name: 'Propeller', icon: '🧢', swatch: '#38bdf8' }
+  ];
+
   F.WEAPONS = [
     {
       id: 'ar',
