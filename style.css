@@ -1020,7 +1020,7 @@ html, body {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 285px;
+  width: 312px;
   background: linear-gradient(165deg, rgba(15, 23, 42, 0.88), rgba(30, 58, 138, 0.82));
   backdrop-filter: blur(8px);
   border: 2.5px solid rgba(255, 255, 255, 0.22);
@@ -1032,6 +1032,10 @@ html, body {
 
 .lobby-left {
   left: 28px;
+}
+
+#tab-panel-play {
+  text-align: center;
 }
 
 .lobby-right {
