@@ -1096,6 +1096,178 @@
 
       leftArm.position.x = -0.39;
       rightArm.position.x = 0.39;
+    } else if (model === 'boxy') {
+      // Faithful Boxy cardboard box costume (smiley box head, UP arrow box torso, green sleeves, blue jeans, duct tape!)
+      const cardColor = 0xb88b5a;
+      const cardMat = new THREE.MeshStandardMaterial({ color: cardColor, roughness: 0.88, metalness: 0.0 });
+      const cardDark = new THREE.MeshStandardMaterial({ color: 0x966e43, roughness: 0.9 });
+      const tapeMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.48, metalness: 0.25 });
+      const whiteSole = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.7 });
+
+      // Hand-drawn smiley face canvas texture for front of Boxy's box helmet!
+      const headTexCanvas = document.createElement('canvas');
+      headTexCanvas.width = 256;
+      headTexCanvas.height = 256;
+      const hctx = headTexCanvas.getContext('2d');
+      hctx.fillStyle = '#b88b5a';
+      hctx.fillRect(0, 0, 256, 256);
+      // Subtle cardboard crease lines
+      hctx.strokeStyle = 'rgba(70,45,20,0.28)';
+      hctx.lineWidth = 4;
+      hctx.strokeRect(4, 4, 248, 248);
+      // Drawn circle face + dots eyes + crooked cute smile
+      hctx.strokeStyle = '#3b2b1d';
+      hctx.lineWidth = 6;
+      hctx.beginPath();
+      hctx.arc(128, 128, 92, 0, Math.PI * 2);
+      hctx.stroke();
+      hctx.fillStyle = '#2d2015';
+      hctx.beginPath();
+      hctx.arc(92, 118, 9, 0, Math.PI * 2);
+      hctx.arc(166, 110, 9, 0, Math.PI * 2);
+      hctx.fill();
+      hctx.beginPath();
+      hctx.arc(128, 118, 42, 0.25, Math.PI - 0.35);
+      hctx.stroke();
+      const headFrontTex = new THREE.CanvasTexture(headTexCanvas);
+      headFrontTex.encoding = THREE.sRGBEncoding;
+
+      // Bold black UP arrow canvas texture for front of Boxy's box torso!
+      const chestTexCanvas = document.createElement('canvas');
+      chestTexCanvas.width = 256;
+      chestTexCanvas.height = 256;
+      const cctx = chestTexCanvas.getContext('2d');
+      cctx.fillStyle = '#b88b5a';
+      cctx.fillRect(0, 0, 256, 256);
+      cctx.strokeStyle = 'rgba(70,45,20,0.28)';
+      cctx.lineWidth = 5;
+      cctx.strokeRect(4, 4, 248, 248);
+      // Big UP arrow
+      cctx.fillStyle = '#2a221b';
+      cctx.beginPath();
+      cctx.moveTo(128, 26);
+      cctx.lineTo(192, 102);
+      cctx.lineTo(150, 102);
+      cctx.lineTo(150, 224);
+      cctx.lineTo(106, 224);
+      cctx.lineTo(106, 102);
+      cctx.lineTo(64, 102);
+      cctx.closePath();
+      cctx.fill();
+      const chestFrontTex = new THREE.CanvasTexture(chestTexCanvas);
+      chestFrontTex.encoding = THREE.sRGBEncoding;
+
+      // --- Cardboard Box Head with flared flaps ---
+      clearGroup(headPivot);
+      const neckB = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.18, 10), skinMat);
+      neckB.position.y = 0.04;
+      headPivot.add(neckB);
+
+      const boxHeadMats = [
+        cardMat, cardMat, cardDark, cardDark,
+        cardMat,
+        new THREE.MeshStandardMaterial({ map: headFrontTex, roughness: 0.88 }) // -Z front face
+      ];
+      const boxHead = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.54, 0.46), boxHeadMats);
+      boxHead.position.y = 0.34;
+      boxHead.castShadow = true;
+      headPivot.add(boxHead);
+
+      // Flared open flaps around bottom edge of head box
+      const flapF = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.18), cardDark);
+      flapF.position.set(0, 0.08, -0.29);
+      flapF.rotation.x = 0.25;
+      headPivot.add(flapF);
+      const flapB = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.18), cardDark);
+      flapB.position.set(0, 0.08, 0.29);
+      flapB.rotation.x = -0.25;
+      headPivot.add(flapB);
+      const flapL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.46), cardDark);
+      flapL.position.set(-0.31, 0.08, 0);
+      flapL.rotation.z = -0.22;
+      headPivot.add(flapL);
+      const flapR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.46), cardDark);
+      flapR.position.set(0.31, 0.08, 0);
+      flapR.rotation.z = 0.22;
+      headPivot.add(flapR);
+
+      // --- Cardboard Box Torso with bold UP arrow & flared bottom flaps ---
+      clearGroup(torso);
+      const boxTorsoMats = [
+        cardMat, cardMat, cardDark, cardDark,
+        cardMat,
+        new THREE.MeshStandardMaterial({ map: chestFrontTex, roughness: 0.88 }) // -Z front face
+      ];
+      const boxTorso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.44), boxTorsoMats);
+      boxTorso.position.set(0, 0.02, 0);
+      boxTorso.castShadow = true;
+      torso.add(boxTorso);
+
+      // Flared bottom waist flaps
+      const tFlapF = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.035, 0.2), cardDark);
+      tFlapF.position.set(0, -0.36, -0.28);
+      tFlapF.rotation.x = 0.42;
+      torso.add(tFlapF);
+      const tFlapB = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.035, 0.2), cardDark);
+      tFlapB.position.set(0, -0.36, 0.28);
+      tFlapB.rotation.x = -0.42;
+      torso.add(tFlapB);
+      const tFlapL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.44), cardDark);
+      tFlapL.position.set(-0.4, -0.36, 0);
+      tFlapL.rotation.z = -0.42;
+      torso.add(tFlapL);
+      const tFlapR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.44), cardDark);
+      tFlapR.position.set(0.4, -0.36, 0);
+      tFlapR.rotation.z = 0.42;
+      torso.add(tFlapR);
+
+      // Duct-taped cardboard shoulder pads & left forearm heart bracer!
+      const sPadL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.24), cardMat);
+      sPadL.position.set(-0.08, -0.02, 0);
+      sPadL.rotation.z = 0.25;
+      leftArm.add(sPadL);
+      const sPadR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.24), cardMat);
+      sPadR.position.set(0.08, -0.02, 0);
+      sPadR.rotation.z = -0.25;
+      rightArm.add(sPadR);
+
+      // Left forearm cardboard guard + grey duct tape straps + red heart!
+      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.24, 10), cardMat);
+      bracer.position.set(0, -0.42, 0);
+      leftArm.add(bracer);
+      const bTape1 = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.014, 6, 14), tapeMat);
+      bTape1.rotation.x = Math.PI / 2;
+      bTape1.position.set(0, -0.36, 0);
+      leftArm.add(bTape1);
+      const bTape2 = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 6, 14), tapeMat);
+      bTape2.rotation.x = Math.PI / 2;
+      bTape2.position.set(0, -0.48, 0);
+      leftArm.add(bTape2);
+      const heart = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      heart.position.set(-0.078, -0.42, -0.02);
+      leftArm.add(heart);
+
+      // Duct-taped cardboard thigh pad (left leg) & shin guards + white sneaker toe caps
+      const thighPad = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.16), cardMat);
+      thighPad.position.set(-0.02, -0.18, -0.06);
+      leftLeg.add(thighPad);
+      const tTape = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.016, 6, 14), tapeMat);
+      tTape.rotation.x = Math.PI / 2;
+      tTape.position.set(0, -0.18, 0);
+      leftLeg.add(tTape);
+
+      [leftLeg, rightLeg].forEach((leg) => {
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.24, 0.14), cardMat);
+        shin.position.set(0, -0.49, -0.055);
+        leg.add(shin);
+        const sTape = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.015, 6, 14), tapeMat);
+        sTape.rotation.x = Math.PI / 2;
+        sTape.position.set(0, -0.49, 0);
+        leg.add(sTape);
+        const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.065, 0.085), whiteSole);
+        toeCap.position.set(0, -0.695, -0.185);
+        leg.add(toeCap);
+      });
     }
 
     function setWeapon(id) {
