@@ -622,22 +622,62 @@
     busGroup.visible = false;
     scene.add(busGroup);
 
-    // Simple glider wing mesh attached above player while gliding
-    gliderMesh = new THREE.Group();
-    const wing = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.12, 1.25),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, metalness: 0.3 })
-    );
-    wing.position.y = 2.65;
-    gliderMesh.add(wing);
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.06, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.6 })
-    );
-    bar.position.y = 2.15;
-    gliderMesh.add(bar);
+    // Real curved striped parachute canopy with suspension cords for the player!
+    gliderMesh = createParachuteMesh('#ef4444', '#f8fafc');
     gliderMesh.visible = false;
     scene.add(gliderMesh);
+  }
+
+  function createParachuteMesh(colorA = '#0ea5e9', colorB = '#f8fafc') {
+    const pg = new THREE.Group();
+
+    // Alternating bold striped parachute dome texture
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const stripes = 8;
+    const sw = c.width / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? colorA : colorB;
+      ctx.fillRect(i * sw, 0, sw, c.height);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+
+    const canopyGeo = new THREE.SphereGeometry(1.85, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const canopyMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.72,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    });
+    const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+    canopy.position.y = 2.65;
+    canopy.scale.set(1.05, 0.78, 1.05);
+    canopy.castShadow = true;
+    pg.add(canopy);
+
+    // 8 taut suspension cords angling cleanly from canopy rim down to character harness
+    const cordMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 });
+    const numCords = 8;
+    for (let i = 0; i < numCords; i++) {
+      const ang = (i / numCords) * Math.PI * 2;
+      const topPt = new THREE.Vector3(
+        Math.cos(ang) * 1.88,
+        2.56,
+        Math.sin(ang) * 1.88
+      );
+      const botPt = new THREE.Vector3(
+        Math.cos(ang) * 0.28,
+        1.32,
+        Math.sin(ang) * 0.14
+      );
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([topPt, botPt]);
+      pg.add(new THREE.Line(lineGeo, cordMat));
+    }
+
+    return pg;
   }
 
   function createCarMesh(color) {
@@ -735,13 +775,15 @@
   }
 
   function createBotGlider() {
-    const gg = new THREE.Group();
-    const wing = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.1, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.4 })
-    );
-    wing.position.y = 2.5;
-    gg.add(wing);
+    const palettes = [
+      ['#0ea5e9', '#f8fafc'],
+      ['#f59e0b', '#fef3c7'],
+      ['#10b981', '#ecfdf5'],
+      ['#a855f7', '#faf5ff']
+    ];
+    const [a, b] = palettes[F.randInt(0, palettes.length - 1)];
+    const gg = createParachuteMesh(a, b);
+    gg.scale.setScalar(0.9);
     gg.visible = false;
     scene.add(gg);
     return gg;
