@@ -27,6 +27,17 @@ export class GameRoom extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS joins (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL,
+          skin TEXT NOT NULL,
+          room TEXT NOT NULL,
+          joined_at TEXT NOT NULL
+        )
+      `);
+    });
     // Restore attached socket metadata after any hibernation wake-up
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as PlayerMeta | null;
@@ -37,15 +48,73 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Internal endpoint on "__STATS__" DO to record a join persistently
+    if (url.pathname === "/internal/record" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { username?: string; skin?: string; room?: string };
+        const username = String(body.username || "Player").slice(0, 16);
+        const skin = String(body.skin || "soldier").slice(0, 20);
+        const room = String(body.room || "PUBLIC").slice(0, 16);
+        const joinedAt = new Date().toISOString();
+        this.ctx.storage.sql.exec(
+          "INSERT INTO joins (username, skin, room, joined_at) VALUES (?, ?, ?, ?)",
+          username,
+          skin,
+          room,
+          joinedAt
+        );
+        return Response.json({ ok: true });
+      } catch {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+    }
+
+    // Internal endpoint on "__STATS__" DO to read all recorded player joins
+    if (url.pathname === "/internal/list") {
+      const rows = this.ctx.storage.sql
+        .exec<{ id: number; username: string; skin: string; room: string; joined_at: string }>(
+          "SELECT id, username, skin, room, joined_at FROM joins ORDER BY id DESC LIMIT 200"
+        )
+        .toArray();
+      const totalRow = this.ctx.storage.sql
+        .exec<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM joins")
+        .one();
+      const uniqRow = this.ctx.storage.sql
+        .exec<{ cnt: number }>("SELECT COUNT(DISTINCT LOWER(username)) AS cnt FROM joins")
+        .one();
+      return Response.json({
+        total: totalRow ? totalRow.cnt : rows.length,
+        uniquePlayers: uniqRow ? uniqRow.cnt : 0,
+        joins: rows,
+      });
+    }
+
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("Expected WebSocket upgrade", { status: 426 });
     }
 
-    const url = new URL(request.url);
     const id = crypto.randomUUID().slice(0, 8);
     const name = (url.searchParams.get("name") || "Player").slice(0, 16);
     const skin = (url.searchParams.get("skin") || "soldier").slice(0, 20);
     const team = (url.searchParams.get("team") || "solo").slice(0, 10);
+    const room = (url.searchParams.get("room") || "PUBLIC").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 16) || "PUBLIC";
+
+    // Persist join record to the global "__STATS__" Durable Object (non-blocking)
+    try {
+      const statsId = this.env.GAME_ROOM.idFromName("__STATS__");
+      const statsStub = this.env.GAME_ROOM.get(statsId);
+      this.ctx.waitUntil(
+        statsStub.fetch("https://internal/internal/record", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: name, skin, room }),
+        }).catch(() => {})
+      );
+    } catch {
+      // ignore logging error
+    }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -215,6 +284,18 @@ export default {
 
     if (url.pathname === "/api/health") {
       return Response.json({ ok: true, game: "fortite" });
+    }
+
+    if (url.pathname === "/api/players") {
+      const statsId = env.GAME_ROOM.idFromName("__STATS__");
+      const statsStub = env.GAME_ROOM.get(statsId);
+      return statsStub.fetch("https://internal/internal/list");
+    }
+
+    if (url.pathname === "/players" || url.pathname === "/players/") {
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(new Request(new URL("/players.html", url.origin), request));
+      }
     }
 
     if (url.pathname === "/ws") {

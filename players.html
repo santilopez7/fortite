@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORTITE — Players Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      color: #fff;
+      background: linear-gradient(160deg, #0a2558 0%, #103a7d 50%, #091d42 100%);
+      padding: 28px 18px 60px;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(180deg, #ffffff 0%, #93c5fd 60%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .badge {
+      background: #facc15;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      background: rgba(15, 23, 42, 0.8);
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: #facc15; }
+    .btn-primary {
+      background: #facc15;
+      color: #0f172a;
+      border-color: #facc15;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    .stat-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: #93c5fd;
+      margin-bottom: 6px;
+    }
+    .stat-val {
+      font-size: 32px;
+      font-weight: 900;
+      color: #fff;
+    }
+    .stat-val.gold { color: #facc15; }
+    .table-card {
+      overflow-x: auto;
+      padding: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th {
+      background: rgba(30, 58, 138, 0.65);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      color: #fde047;
+      padding: 13px 16px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.12);
+    }
+    td {
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+    }
+    tr:hover td {
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .skin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30, 58, 138, 0.72);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 13px;
+    }
+    .room-pill {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #7dd3fc;
+    }
+    .time {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .empty {
+      padding: 42px 20px;
+      text-align: center;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #93c5fd;
+      text-align: right;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">FORTITE</div>
+        <span class="badge">PLAYERS</span>
+      </div>
+      <div class="actions">
+        <button id="refresh-btn" class="btn btn-primary" type="button">Refresh</button>
+        <a href="/" class="btn">Back to Game</a>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card">
+        <div class="stat-label">TOTAL JOINS</div>
+        <div id="stat-total" class="stat-val gold">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">UNIQUE USERNAMES</div>
+        <div id="stat-unique" class="stat-val">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">TOP SKIN</div>
+        <div id="stat-top-skin" class="stat-val">—</div>
+      </div>
+    </div>
+
+    <div class="card table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>USERNAME</th>
+            <th>SKIN</th>
+            <th>ROOM</th>
+            <th>JOINED</th>
+          </tr>
+        </thead>
+        <tbody id="players-body">
+          <tr><td colspan="5" class="empty">Loading players...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="status" class="status">Auto-refreshes every 10 seconds</div>
+  </div>
+
+  <script>
+    const SKINS = {
+      soldier:   { name: 'Soldier',    icon: '🪖' },
+      banana:    { name: 'Banana',     icon: '🍌' },
+      girl:      { name: 'Sparkle',    icon: '👩' },
+      hotdog:    { name: 'Hot Dog',    icon: '🌭' },
+      robot:     { name: 'Mecha',      icon: '🤖' },
+      ninja:     { name: 'Ninja',      icon: '🥷' },
+      shark:     { name: 'Shark',      icon: '🦈' },
+      knight:    { name: 'Knight',     icon: '🛡️' },
+      santa:     { name: 'Santa',      icon: '🎅' },
+      grouch:    { name: 'Grouch',     icon: '🎄' },
+      spongey:   { name: 'Spongey',    icon: '🧽' },
+      irontitan: { name: 'Iron Titan', icon: '🔴' },
+      starguard: { name: 'Star Guard', icon: '⭐' },
+      megasmash: { name: 'Mega Smash', icon: '💪' },
+      shelfelf:  { name: 'Shelf Elf',  icon: '🧝' },
+      lorddoom:  { name: 'Lord Doom',  icon: '🎭' },
+      pickle:    { name: 'Pickle',     icon: '🥒' },
+      starry:    { name: 'Starry',     icon: '⭐' },
+      boxy:      { name: 'Boxy',       icon: '📦' }
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function formatTime(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString();
+      } catch {
+        return iso || '';
+      }
+    }
+
+    async function loadPlayers() {
+      const body = document.getElementById('players-body');
+      const status = document.getElementById('status');
+      try {
+        const res = await fetch('/api/players');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const joins = Array.isArray(data.joins) ? data.joins : [];
+
+        document.getElementById('stat-total').textContent = data.total ?? joins.length;
+        document.getElementById('stat-unique').textContent = data.uniquePlayers ?? 0;
+
+        // Compute most popular skin
+        const counts = {};
+        joins.forEach((j) => { counts[j.skin] = (counts[j.skin] || 0) + 1; });
+        let topId = null, topCount = 0;
+        for (const [id, c] of Object.entries(counts)) {
+          if (c > topCount) { topId = id; topCount = c; }
+        }
+        if (topId) {
+          const sk = SKINS[topId] || { name: topId, icon: '🎮' };
+          document.getElementById('stat-top-skin').textContent = `${sk.icon} ${sk.name}`;
+        } else {
+          document.getElementById('stat-top-skin').textContent = '—';
+        }
+
+        if (joins.length === 0) {
+          body.innerHTML = '<tr><td colspan="5" class="empty">No online players have joined yet. Open the game and click JOIN on a room!</td></tr>';
+        } else {
+          body.innerHTML = joins.map((j, idx) => {
+            const sk = SKINS[j.skin] || { name: j.skin, icon: '🎮' };
+            return `<tr>
+              <td>${joins.length - idx}</td>
+              <td>${escapeHtml(j.username)}</td>
+              <td><span class="skin-pill">${sk.icon} ${escapeHtml(sk.name)}</span></td>
+              <td><span class="room-pill">${escapeHtml(j.room)}</span></td>
+              <td class="time">${escapeHtml(formatTime(j.joined_at))}</td>
+            </tr>`;
+          }).join('');
+        }
+        status.textContent = 'Last updated: ' + new Date().toLocaleTimeString() + ' • Auto-refreshes every 10s';
+      } catch (err) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">Could not load live stats yet. Visit this page on your deployed Cloudflare URL (<code>/players</code>) after players join a room!</td></tr>';
+        status.textContent = 'Waiting for Cloudflare Worker backend (/api/players)';
+      }
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', loadPlayers);
+    loadPlayers();
+    setInterval(loadPlayers, 10000);
+  </script>
+</body>
+</html>
